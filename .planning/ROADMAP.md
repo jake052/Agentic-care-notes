@@ -118,7 +118,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   4. The opening question for each node is specific to setting and antecedent — not a generic "how did it go?" — and differs meaningfully across the three nodes
   5. Factual questions (what happened, what was noticed) appear before interpretive questions (what does that tell us) in every conversation
 **Plans:** 1 plan
-- [ ] 06-01-PLAN.md — Per-node system prompts (five-stage arc, hedge detection, schema field targeting) + locked D-13 opening questions
+- [x] 06-01-PLAN.md — Per-node system prompts (five-stage arc, hedge detection, schema field targeting) + locked D-13 opening questions
 
 ### Phase 7: Report Synthesis Quality
 **Goal:** The generated note structurally separates worker observations from worker assessments, surfaces health and safety signals as a distinct section, and draws on all five depth layers from each node transcript — validated by the generated note as the test oracle.

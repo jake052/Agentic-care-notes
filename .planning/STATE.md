@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Reflective Interviewing
-status: ready_to_execute
-stopped_at: Phase 6 planned — 1 plan ready
-last_updated: "2026-05-11T23:00:00.000Z"
-last_activity: 2026-05-11 — Phase 6 planned (1 plan, Wave 1)
+status: executing
+stopped_at: Phase 6 context gathered
+last_updated: "2026-05-11T22:49:17.854Z"
+last_activity: 2026-05-11 -- Phase 06 execution started
 progress:
   total_phases: 7
   completed_phases: 3
-  total_plans: 12
+  total_plans: 13
   completed_plans: 8
-  percent: 67
+  percent: 62
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-11)
 
 **Core value:** A support worker can complete a full shift's care note in a few minutes of natural conversation — and the output is dramatically better than what they'd write unaided.
-**Current focus:** v1.1 Reflective Interviewing — Phase 6: Per-Node Conversation Model
+**Current focus:** Phase 06 — per-node-conversation-model
 
 ## Current Position
 
-Phase: 6 — Per-Node Conversation Model
-Plan: 06-01 (1 plan, Wave 1)
-Status: Ready to execute — planning complete
-Last activity: 2026-05-11 — Phase 6 planned (1 plan: per-node system prompts + opening questions)
+Phase: 06 (per-node-conversation-model) — EXECUTING
+Plan: 1 of 1
+Status: Executing Phase 06
+Last activity: 2026-05-11 -- Phase 06 execution started
 
 ```
 v1.1 Progress: [░░░░░░░░░░] 0% — Phase 6 planned, not started
