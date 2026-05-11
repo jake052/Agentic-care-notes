@@ -43,8 +43,8 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   4. The AI asks only one question per turn, uses the person's name, and follows observation-before-interpretation order
   5. After 7 exchanges the AI wraps up automatically; "Done" marks the node complete and returns to timetable; "Back" saves partial progress
 **Plans:** 3 plans
-- [ ] 02-01-PLAN.md — Foundation tokens: sage-tint Tailwind color, .chat-typing-dot keyframes in globals.css, OPENING_QUESTIONS constants module
-- [ ] 02-02-PLAN.md — SessionContext navigation extension (currentScreen, activeNodeId, navigateTo), PlaceholderTimetableScreen stub, HomeRouter refactor of app/page.tsx
+- [x] 02-01-PLAN.md — Foundation tokens: sage-tint Tailwind color, .chat-typing-dot keyframes in globals.css, OPENING_QUESTIONS constants module
+- [x] 02-02-PLAN.md — SessionContext navigation extension (currentScreen, activeNodeId, navigateTo), PlaceholderTimetableScreen stub, HomeRouter refactor of app/page.tsx
 - [ ] 02-03-PLAN.md — NodeChatScreen component (streaming, typing indicator, completion detection, Done/Back, iOS keyboard fix) wired into HomeRouter chat branch
 **UI hint**: yes
 
