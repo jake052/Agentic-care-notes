@@ -89,7 +89,10 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   2. A stalled stream on mobile auto-aborts after 15 seconds and offers retry
   3. The app is live at a Vercel URL; both /api/chat and /api/report have `maxDuration = 30` and stream correctly in production
   4. A full demo run on a real iPhone on cellular (Personal Care → Meals → Activities → Generate note → Copy) completes without crashes, keyboard issues, or invisible tap targets
-**Plans:** TBD
+**Plans:** 2 plans
+- [ ] 05-01-PLAN.md — Error states, retry buttons, and stalled-stream timeout across all screens
+- [ ] 05-02-PLAN.md — Vercel deployment + production validation
+**UI hint**: yes
 
 ## Progress
 
@@ -99,4 +102,4 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 | 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
 | 4. Note Generation | 2/2 | Complete | 2026-05-11 |
-| 5. Polish + Deployment | 0/TBD | Not started | - |
+| 5. Polish + Deployment | 0/2 | In progress | - |
