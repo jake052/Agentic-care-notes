@@ -100,22 +100,53 @@
 
 ## Traceability
 
-*Populated during roadmap creation.*
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SESS-01–04 | TBD | Pending |
-| TIME-01–05 | TBD | Pending |
-| NODE-01–11 | TBD | Pending |
-| HAND-01–03 | TBD | Pending |
-| NOTE-01–09 | TBD | Pending |
-| TECH-01–07 | TBD | Pending |
+| SESS-01 | Phase 1 | Pending |
+| SESS-02 | Phase 1 | Pending |
+| SESS-03 | Phase 1 | Pending |
+| SESS-04 | Phase 1 | Pending |
+| NODE-01 | Phase 1 | Pending |
+| NODE-11 | Phase 1 | Pending |
+| TECH-05 | Phase 1 | Pending |
+| NODE-02 | Phase 2 | Pending |
+| NODE-03 | Phase 2 | Pending |
+| NODE-04 | Phase 2 | Pending |
+| NODE-05 | Phase 2 | Pending |
+| NODE-06 | Phase 2 | Pending |
+| NODE-07 | Phase 2 | Pending |
+| NODE-08 | Phase 2 | Pending |
+| NODE-09 | Phase 2 | Pending |
+| NODE-10 | Phase 2 | Pending |
+| TECH-02 | Phase 2 | Pending |
+| TECH-03 | Phase 2 | Pending |
+| TECH-04 | Phase 2 | Pending |
+| TIME-01 | Phase 3 | Pending |
+| TIME-02 | Phase 3 | Pending |
+| TIME-03 | Phase 3 | Pending |
+| TIME-04 | Phase 3 | Pending |
+| TIME-05 | Phase 3 | Pending |
+| HAND-01 | Phase 3 | Pending |
+| HAND-02 | Phase 3 | Pending |
+| HAND-03 | Phase 3 | Pending |
+| NOTE-01 | Phase 4 | Pending |
+| NOTE-02 | Phase 4 | Pending |
+| NOTE-03 | Phase 4 | Pending |
+| NOTE-04 | Phase 4 | Pending |
+| NOTE-05 | Phase 4 | Pending |
+| NOTE-06 | Phase 4 | Pending |
+| NOTE-07 | Phase 4 | Pending |
+| NOTE-08 | Phase 4 | Pending |
+| NOTE-09 | Phase 4 | Pending |
+| TECH-01 | Phase 5 | Pending |
+| TECH-06 | Phase 5 | Pending |
+| TECH-07 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 34 total
-- Mapped to phases: 0
-- Unmapped: 34 ⚠️ (roadmap pending)
+- v1 requirements: 39 total (original file stated 34 — actual count is 39 across all six categories)
+- Mapped to phases: 39
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-05-11*
-*Last updated: 2026-05-11 after initial definition*
+*Last updated: 2026-05-11 after roadmap creation*
