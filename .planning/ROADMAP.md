@@ -73,7 +73,9 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   2. The note is plain text with no markdown — no asterisks, no headers — safe to paste into any care system
   3. The note follows TARP structure, uses the person's name throughout (never "client" or "resident"), marks worker assessments with "Worker's assessment:", and notes unrecorded nodes as "Not recorded this shift:"
   4. Tapping "Copy" on first tap (synchronous, no await before writeText) copies the note to clipboard; a "Copied!" confirmation is shown for 2–3 seconds
-**Plans:** TBD
+**Plans:** 2 plans
+- [ ] 04-01-PLAN.md — Report prompt builder + /api/report streaming route (TARP structure, Zod validation)
+- [ ] 04-02-PLAN.md — NoteScreen component (streaming display, clipboard copy, toast) + HomeRouter wiring
 **UI hint**: yes
 
 ### Phase 5: Polish + Deployment
@@ -95,5 +97,5 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 | 1. Scaffold + AI Backbone | 3/3 | Complete   | 2026-05-11 |
 | 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
-| 4. Note Generation | 0/TBD | Not started | - |
+| 4. Note Generation | 0/2 | In progress | - |
 | 5. Polish + Deployment | 0/TBD | Not started | - |
