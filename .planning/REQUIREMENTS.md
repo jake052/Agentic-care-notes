@@ -162,11 +162,22 @@
 | TECH-01 | Phase 5 | Pending |
 | TECH-06 | Phase 5 | Pending |
 | TECH-07 | Phase 5 | Pending |
+| CONV-01 | Phase 6 | Pending |
+| CONV-02 | Phase 6 | Pending |
+| CONV-03 | Phase 6 | Pending |
+| CONV-04 | Phase 6 | Pending |
+| CONV-05 | Phase 6 | Pending |
+| CONV-06 | Phase 6 | Pending |
+| CONV-07 | Phase 6 | Pending |
+| CONV-08 | Phase 6 | Pending |
+| REPT-01 | Phase 7 | Pending |
+| REPT-02 | Phase 7 | Pending |
+| REPT-03 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 39 total — all mapped to phases 1–5 ✓
-- v1.1 requirements: 11 total (CONV-01–08, REPT-01–03) — pending roadmap mapping
+- v1.1 requirements: 11 total (CONV-01–08, REPT-01–03) — all mapped to phases 6–7 ✓
 
 ---
 *Requirements defined: 2026-05-11*
-*Last updated: 2026-05-11 — v1.1 requirements added*
+*Last updated: 2026-05-11 — v1.1 traceability added (Phases 6–7)*

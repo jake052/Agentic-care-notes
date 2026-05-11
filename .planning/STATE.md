@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-05-11T21:12:26.653Z"
 last_activity: 2026-05-11
 progress:
-  total_phases: 0
+  total_phases: 2
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +20,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-11)
 
 **Core value:** A support worker can complete a full shift's care note in a few minutes of natural conversation — and the output is dramatically better than what they'd write unaided.
-**Current focus:** Milestone complete — all phases done
+**Current focus:** v1.1 Reflective Interviewing — Phase 6: Per-Node Conversation Model
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 6 — Per-Node Conversation Model
 Plan: —
-Status: Defining requirements
-Last activity: 2026-05-11 — Milestone v1.1 started
+Status: Roadmap defined — ready to plan Phase 6
+Last activity: 2026-05-11 — v1.1 roadmap created (Phases 6–7)
+
+```
+v1.1 Progress: [░░░░░░░░░░] 0% — Phase 6 not started
+Phase 6: Per-Node Conversation Model  [ ] Not started
+Phase 7: Report Synthesis Quality     [ ] Not started
+```
 
 ## Performance Metrics
 
@@ -63,6 +69,12 @@ Recent decisions affecting current work:
 - Roadmap: Build /api/chat and test with curl BEFORE building any NodeChatScreen UI (Phase 1 → Phase 2 boundary)
 - Roadmap: Clipboard write must be called synchronously on tap — no `await` before `writeText()` (iOS Safari constraint)
 - Roadmap: Vercel deployment (Phase 5) must include a warm-up request before demo — cold start risk on Hobby tier
+- v1.1 Architecture: `buildSystemPrompt` call site in route.ts is unchanged — refactor is internal to lib/system-prompt.ts
+- v1.1 Architecture: Add NODE_INSTRUCTIONS: Record<NodeId, string> in system-prompt.ts; NODE_SYNTHESIS_NOTES: Record<NodeId, string> in report-prompt.ts
+- v1.1 Architecture: Fix NODE_LABELS duplication — import from lib/types.ts, do not redeclare in system-prompt.ts
+- v1.1 Architecture: Use exchangeNumber as implicit stage proxy (exchanges 1–2 = stages 1–2, 3–4 = stages 3–4, 5–7 = stage 5) — no new state machinery needed
+- v1.1 Architecture: Only 3 files change — lib/system-prompt.ts, lib/opening-questions.ts, lib/report-prompt.ts
+- v1.1 Testing: Generated note is the test oracle — 12 scripted conversations (4 scenarios × 3 nodes), review notes not individual messages
 
 ### Pending Todos
 
@@ -70,20 +82,19 @@ None yet.
 
 ### Blockers/Concerns
 
-- Open question: How does the AI recognise a "noteworthy event" to go deeper? Needs prompt engineering experimentation in Phase 2.
-- Open question: TARP vs. DARE note structure — must be decided before building /api/report in Phase 4.
-- Open question: How does the AI recognise a "noteworthy event" to go deeper? Needs prompt engineering experimentation in Phase 2.
-- Open question: TARP vs. DARE note structure — must be decided before building /api/report in Phase 4.
-- Planning decision: Rate limit increments on first /api/chat message via newSession:true flag (D-01, resolved).
+- Open question: How does exchangeNumber map to stage ranges in practice? Default mapping (1–2 = stages 1–2, 3–4 = stages 3–4, 5–7 = stage 5) should be validated against gpt-4o behaviour during Phase 6 execution.
+- Open question: Quiet-shift short-circuit wording — specific condition triggers require empirical iteration.
+- Open question: Per-node instruction content (clinical domain detail) — based on NDIS standards, not tested against real worker behaviour.
 
 ## Deferred Items
 
 | Category | Item | Status | Deferred At |
 |----------|------|--------|-------------|
-| *(none)* | | | |
+| v1.1 UI | Quiet-shift "nothing to report" explicit worker button | Deferred to v2 | Phase 6 planning |
+| v1.1 UI | Five-stage depth model visible progress indicator | Deferred to v2 | Phase 6 planning |
 
 ## Session Continuity
 
 Last session: 2026-05-11T13:33:44.289Z
-Stopped at: Phase 1 planned — 3 plans in 2 waves, verified, ready to execute
+Stopped at: v1.1 roadmap created — Phases 6–7 defined, ready to plan Phase 6
 Resume file: None

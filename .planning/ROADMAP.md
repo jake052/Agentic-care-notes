@@ -6,11 +6,18 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 
 ## Phases
 
+### v1.0 — Initial Demo (Complete)
+
 - [x] **Phase 1: Scaffold + AI Backbone** - Next.js project, SessionContext, /api/chat route working end-to-end with curl (completed 2026-05-11)
 - [x] **Phase 2: Core Chat Experience** - NodeChatScreen wired to /api/chat with streaming, typing indicator, iOS keyboard fix, node completion signal (completed 2026-05-11)
 - [x] **Phase 3: Timetable + Session Flow** - Timetable screen, node card states, phase transitions, handover screen (completed 2026-05-11)
 - [x] **Phase 4: Note Generation** - /api/report route, NoteScreen with streaming plain-text output, clipboard copy (completed 2026-05-11)
 - [x] **Phase 5: Polish + Deployment** - Error states, mobile abort/retry, rate limiting, Vercel deploy, pre-demo validation (completed 2026-05-11)
+
+### v1.1 — Reflective Interviewing
+
+- [ ] **Phase 6: Per-Node Conversation Model** - Per-node system prompts implementing the PHP five-stage depth model, uncertainty probing, contextual follow-up, and setting/antecedent opening questions
+- [ ] **Phase 7: Report Synthesis Quality** - Report prompt aligned with schema — observation/assessment separation, health/risk surfacing, full depth-layer synthesis — validated by generated note as test oracle
 
 ## Phase Details
 
@@ -96,12 +103,43 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 **Completed:** 2026-05-11
 **Production URL:** https://php-care-notes.vercel.app
 
+---
+
+## v1.1 — Reflective Interviewing
+
+### Phase 6: Per-Node Conversation Model
+**Goal:** Each node conversation is driven by its own schema-aware system prompt that guides the worker through the PHP five-stage depth model — with uncertainty probing, context-anchored follow-ups, and opening questions that orient to setting and antecedent.
+**Depends on:** Phase 5
+**Requirements:** CONV-01, CONV-02, CONV-03, CONV-04, CONV-05, CONV-06, CONV-07, CONV-08
+**Success Criteria** (what must be TRUE):
+  1. Running a Personal Care, Meals, and Activities conversation each produces distinct follow-up question patterns — the AI references schema-relevant signals (support level, food choices, engagement) rather than generic probes
+  2. In a test conversation where the worker gives a hedge answer ("seemed okay", "not sure", "a bit different"), the AI follows the specific thread rather than advancing to the next stage
+  3. In a routine uneventful shift, the conversation completes in 2–3 exchanges without forcing unnecessary probes
+  4. The opening question for each node is specific to setting and antecedent — not a generic "how did it go?" — and differs meaningfully across the three nodes
+  5. Factual questions (what happened, what was noticed) appear before interpretive questions (what does that tell us) in every conversation
+**Plans:** TBD
+
+### Phase 7: Report Synthesis Quality
+**Goal:** The generated note structurally separates worker observations from worker assessments, surfaces health and safety signals as a distinct section, and draws on all five depth layers from each node transcript — validated by the generated note as the test oracle.
+**Depends on:** Phase 6
+**Requirements:** REPT-01, REPT-02, REPT-03
+**Success Criteria** (what must be TRUE):
+  1. A note generated from a transcript containing both factual observations and worker interpretations shows "Worker's assessment:" only where the transcript contains a worker interpretive statement — not applied to factual observations
+  2. A note generated from a transcript where the worker signalled uncertainty or described an unusual behaviour includes a "Next shift should know:" section with that content surfaced explicitly
+  3. A note generated from a full five-stage conversation references content from middle stages (what was noticed, what was done) — not just the first and last worker turns
+  4. Running 12 scripted test conversations (4 scenarios × 3 nodes: quiet shift, noteworthy event, refusal, health concern) produces notes that pass all three criteria above
+**Plans:** TBD
+
+---
+
 ## Progress
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scaffold + AI Backbone | 3/3 | Complete   | 2026-05-11 |
+| 1. Scaffold + AI Backbone | 3/3 | Complete | 2026-05-11 |
 | 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
 | 4. Note Generation | 2/2 | Complete | 2026-05-11 |
 | 5. Polish + Deployment | 2/2 | Complete | 2026-05-11 |
+| 6. Per-Node Conversation Model | 0/TBD | Not started | - |
+| 7. Report Synthesis Quality | 0/TBD | Not started | - |
