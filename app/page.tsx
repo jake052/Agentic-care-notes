@@ -73,6 +73,7 @@ function StartScreen() {
     setSubmit({ kind: 'submitting' });
     const controller = new AbortController();
     abortRef.current = controller;
+    const stallTimeout = setTimeout(() => controller.abort(), 15_000);
 
     try {
       const response = await fetch('/api/chat', {
@@ -95,6 +96,7 @@ function StartScreen() {
       });
 
       if (controller.signal.aborted) return;
+      clearTimeout(stallTimeout);
 
       if (response.status === 429) {
         setSubmit({ kind: 'error', message: RATE_LIMIT_MESSAGE });
@@ -116,10 +118,15 @@ function StartScreen() {
         }
       }
       if (controller.signal.aborted) return;
+      clearTimeout(stallTimeout);
       setSubmit({ kind: 'idle' });
       session.navigateTo('timetable');
-    } catch (err) {
-      if (controller.signal.aborted) return;
+    } catch {
+      clearTimeout(stallTimeout);
+      if (controller.signal.aborted) {
+        setSubmit({ kind: 'error', message: 'The request timed out. Try again.' });
+        return;
+      }
       setSubmit({ kind: 'error', message: 'Network error. Try again.' });
     }
   }

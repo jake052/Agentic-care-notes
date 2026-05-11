@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from '@/lib/session-context';
 
 type NoteStatus = 'generating' | 'done' | 'error';
@@ -10,98 +10,109 @@ export function NoteScreen() {
   const [status, setStatus] = useState<NoteStatus>('generating');
   const [noteText, setNoteText] = useState('');
   const [showToast, setShowToast] = useState(false);
+  const [generationKey, setGenerationKey] = useState(0);
+  const controllerRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const generate = useCallback(async (signal: AbortSignal) => {
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
 
-    async function generate() {
-      try {
-        const response = await fetch('/api/report', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            personName: session.personName,
-            shiftType: session.shiftType,
-            nodeMessages: session.nodeMessages,
-            handoverAnswer: session.handoverAnswer,
-          }),
-          signal: controller.signal,
-        });
+    function resetStallTimer() {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        controllerRef.current?.abort();
+      }, 15_000);
+    }
 
-        if (controller.signal.aborted) return;
+    try {
+      resetStallTimer();
+      const response = await fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          personName: session.personName,
+          shiftType: session.shiftType,
+          nodeMessages: session.nodeMessages,
+          handoverAnswer: session.handoverAnswer,
+        }),
+        signal,
+      });
 
-        if (!response.ok) {
-          setStatus('error');
-          return;
-        }
+      if (signal.aborted) return;
 
-        if (response.body) {
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = '';
+      if (!response.ok) {
+        setStatus('error');
+        return;
+      }
 
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              buffer += decoder.decode(value, { stream: true });
+      if (response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
 
-              const lines = buffer.split('\n');
-              buffer = lines.pop() || '';
-
-              for (const line of lines) {
-                if (line.startsWith('0:')) {
-                  try {
-                    const payload = JSON.parse(line.slice(2));
-                    if (typeof payload === 'string') {
-                      setNoteText((prev) => prev + payload);
-                    }
-                  } catch {
-                    // Skip unparseable protocol lines
-                  }
-                }
+        function processLine(line: string) {
+          if (line.startsWith('0:')) {
+            try {
+              const payload = JSON.parse(line.slice(2));
+              if (typeof payload === 'string') {
+                setNoteText((prev) => prev + payload);
               }
+            } catch {
+              // Skip unparseable protocol lines
             }
-
-            if (buffer.startsWith('0:')) {
-              try {
-                const payload = JSON.parse(buffer.slice(2));
-                if (typeof payload === 'string') {
-                  setNoteText((prev) => prev + payload);
-                }
-              } catch {
-                // Skip
-              }
-            }
-
-            const flushed = decoder.decode();
-            if (flushed.startsWith('0:')) {
-              try {
-                const payload = JSON.parse(flushed.slice(2));
-                if (typeof payload === 'string') {
-                  setNoteText((prev) => prev + payload);
-                }
-              } catch {
-                // Skip
-              }
-            }
-          } finally {
-            reader.cancel();
           }
         }
 
-        if (controller.signal.aborted) return;
-        setStatus('done');
-      } catch {
-        if (controller.signal.aborted) return;
-        setStatus('error');
-      }
-    }
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            resetStallTimer();
+            buffer += decoder.decode(value, { stream: true });
 
-    generate();
-    return () => controller.abort();
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+              processLine(line);
+            }
+          }
+
+          if (buffer) processLine(buffer);
+
+          const flushed = decoder.decode();
+          if (flushed) processLine(flushed);
+        } finally {
+          reader.cancel();
+        }
+      }
+
+      if (signal.aborted) return;
+      setStatus('done');
+    } catch {
+      if (signal.aborted) {
+        setStatus('error');
+        return;
+      }
+      setStatus('error');
+    } finally {
+      if (stallTimer) clearTimeout(stallTimer);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [session.personName, session.shiftType, session.nodeMessages, session.handoverAnswer]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    generate(controller.signal);
+    return () => controller.abort();
+  }, [generate, generationKey]);
+
+  function handleRetry() {
+    controllerRef.current?.abort();
+    setNoteText('');
+    setStatus('generating');
+    setGenerationKey((k) => k + 1);
+  }
 
   function handleCopy() {
     navigator.clipboard.writeText(noteText).then(
@@ -136,9 +147,18 @@ export function NoteScreen() {
         )}
 
         {status === 'error' && (
-          <p className="mt-2 font-sans text-sm text-muted-red" role="alert">
-            Something went wrong generating your note. Please try again.
-          </p>
+          <div className="mt-2" role="alert">
+            <p className="font-sans text-sm text-muted-red">
+              Something went wrong generating your note.
+            </p>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="mt-2 h-[44px] px-4 rounded-[6px] bg-sage text-white font-sans text-sm font-normal hover:bg-sage-dark transition-colors"
+            >
+              Try again
+            </button>
+          </div>
         )}
 
         <div className="mt-6 bg-white border border-pampas rounded-2xl p-6 shadow-card">

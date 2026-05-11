@@ -47,7 +47,7 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
 
   const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
 
-  const { messages, sendMessage, status, stop } = useChat<AppUIMessage>({
+  const { messages, sendMessage, status, stop, error } = useChat<AppUIMessage>({
     messages: initialMessages,
     transport,
   });
@@ -58,8 +58,25 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
   );
 
   const [inputValue, setInputValue] = useState('');
+  const [stalled, setStalled] = useState(false);
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lastMessageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+    if (status === 'streaming') {
+      stallTimerRef.current = setTimeout(() => {
+        stop();
+        setStalled(true);
+      }, 15_000);
+    } else {
+      setStalled(false);
+    }
+    return () => {
+      if (stallTimerRef.current) clearTimeout(stallTimerRef.current);
+    };
+  }, [messages, status, stop]);
 
   // Auto-scroll on new messages / streaming deltas. Respects reduced motion.
   useEffect(() => {
@@ -77,6 +94,12 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
   }, []);
 
   const isBusy = status === 'submitted' || status === 'streaming';
+  const chatError = error || stalled;
+  const chatErrorMessage = stalled
+    ? 'The response stalled. Please try again.'
+    : error
+      ? 'Something went wrong. Please try again.'
+      : null;
 
   const isNodeComplete = messages.some((m) =>
     m.parts.some(
@@ -121,6 +144,29 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
+  }
+
+  function handleRetry() {
+    setStalled(false);
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    if (lastUserMsg) {
+      const textParts = lastUserMsg.parts.filter((p) => p.type === 'text') as Array<{ type: 'text'; text: string }>;
+      const text = textParts.map((p) => p.text).join('');
+      if (text.length > 0) {
+        sendMessage(
+          { text },
+          {
+            body: {
+              nodeId: activeNodeId,
+              personName,
+              exchangeNumber: exchangeCount,
+            },
+          },
+        );
+        return;
+      }
+    }
+    textareaRef.current?.focus();
   }
 
   function handleDone() {
@@ -201,6 +247,22 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
               <span className="chat-typing-dot" />
               <span className="chat-typing-dot" />
             </div>
+          </div>
+        )}
+
+        {chatError && !isNodeComplete && (
+          <div
+            role="alert"
+            className="self-start w-full bg-white border border-muted-red rounded-2xl px-4 py-3 shadow-card"
+          >
+            <p className="font-sans text-sm text-muted-red">{chatErrorMessage}</p>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="mt-2 h-[44px] px-4 rounded-[6px] bg-sage text-white font-sans text-sm font-normal hover:bg-sage-dark transition-colors"
+            >
+              Try again
+            </button>
           </div>
         )}
 
