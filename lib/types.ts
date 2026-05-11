@@ -16,6 +16,8 @@ export type AppUIMessage = UIMessage & {
 
 export type NodeStatus = 'incomplete' | 'in-progress' | 'complete';
 
+export type ScreenName = 'start' | 'chat' | 'timetable' | 'transcript' | 'handover' | 'note';
+
 // Per CONTEXT.md D-08 — full session shape.
 export type SessionState = {
   personName: string;
@@ -30,3 +32,9 @@ export const DEFAULT_PERSON_NAME = 'Sarah Mitchell';
 export const DEFAULT_SHIFT_TYPE = 'Morning shift';
 export const NODE_IDS: readonly NodeId[] = ['personal-care', 'meals', 'activities'] as const;
 export const MAX_EXCHANGES_PER_NODE = 7;
+
+export const NODE_LABELS: Record<NodeId, string> = {
+  'personal-care': 'Personal Care',
+  meals: 'Meals',
+  activities: 'Activities',
+};

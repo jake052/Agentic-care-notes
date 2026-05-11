@@ -1,12 +1,12 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { AppUIMessage, NodeId, NodeStatus, SessionState } from '@/lib/types';
+import type { AppUIMessage, NodeId, NodeStatus, ScreenName, SessionState } from '@/lib/types';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
 
 type InitialState = SessionState & {
   sessionStarted: boolean;
-  currentScreen: 'start' | 'chat' | 'timetable';
+  currentScreen: ScreenName;
   activeNodeId: NodeId | null;
 };
 
@@ -31,7 +31,7 @@ export type SessionContextValue = InitialState & {
   setHandoverAnswer: (answer: string | null) => void;
   startSession: () => void;
   resetSession: () => void;
-  navigateTo: (screen: 'start' | 'chat' | 'timetable', nodeId?: NodeId) => void;
+  navigateTo: (screen: ScreenName, nodeId?: NodeId) => void;
 };
 
 export const SessionContext = createContext<SessionContextValue | null>(null);
@@ -75,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const navigateTo = useCallback(
-    (screen: 'start' | 'chat' | 'timetable', nodeId?: NodeId) => {
+    (screen: ScreenName, nodeId?: NodeId) => {
       setState((prev) => ({
         ...prev,
         currentScreen: screen,
