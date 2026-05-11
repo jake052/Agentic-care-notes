@@ -118,7 +118,6 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   4. The opening question for each node is specific to setting and antecedent — not a generic "how did it go?" — and differs meaningfully across the three nodes
   5. Factual questions (what happened, what was noticed) appear before interpretive questions (what does that tell us) in every conversation
 **Plans:** 1 plan
-Plans:
 - [ ] 06-01-PLAN.md — Per-node system prompts (five-stage arc, hedge detection, schema field targeting) + locked D-13 opening questions
 
 ### Phase 7: Report Synthesis Quality
@@ -143,5 +142,5 @@ Plans:
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
 | 4. Note Generation | 2/2 | Complete | 2026-05-11 |
 | 5. Polish + Deployment | 2/2 | Complete | 2026-05-11 |
-| 6. Per-Node Conversation Model | 0/1 | Not started | - |
+| 6. Per-Node Conversation Model | 0/1 | Planned | - |
 | 7. Report Synthesis Quality | 0/TBD | Not started | - |
