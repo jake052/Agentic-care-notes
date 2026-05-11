@@ -10,7 +10,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 - [x] **Phase 2: Core Chat Experience** - NodeChatScreen wired to /api/chat with streaming, typing indicator, iOS keyboard fix, node completion signal (completed 2026-05-11)
 - [x] **Phase 3: Timetable + Session Flow** - Timetable screen, node card states, phase transitions, handover screen (completed 2026-05-11)
 - [x] **Phase 4: Note Generation** - /api/report route, NoteScreen with streaming plain-text output, clipboard copy (completed 2026-05-11)
-- [ ] **Phase 5: Polish + Deployment** - Error states, mobile abort/retry, rate limiting, Vercel deploy, pre-demo validation
+- [x] **Phase 5: Polish + Deployment** - Error states, mobile abort/retry, rate limiting, Vercel deploy, pre-demo validation (completed 2026-05-11)
 
 ## Phase Details
 
@@ -90,9 +90,11 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   3. The app is live at a Vercel URL; both /api/chat and /api/report have `maxDuration = 30` and stream correctly in production
   4. A full demo run on a real iPhone on cellular (Personal Care → Meals → Activities → Generate note → Copy) completes without crashes, keyboard issues, or invisible tap targets
 **Plans:** 2 plans
-- [ ] 05-01-PLAN.md — Error states, retry buttons, and stalled-stream timeout across all screens
-- [ ] 05-02-PLAN.md — Vercel deployment + production validation
+- [x] 05-01-PLAN.md — Error states, retry buttons, and stalled-stream timeout across all screens
+- [x] 05-02-PLAN.md — Vercel deployment + production validation
 **UI hint**: yes
+**Completed:** 2026-05-11
+**Production URL:** https://php-care-notes.vercel.app
 
 ## Progress
 
@@ -102,4 +104,4 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 | 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
 | 4. Note Generation | 2/2 | Complete | 2026-05-11 |
-| 5. Polish + Deployment | 0/2 | In progress | - |
+| 5. Polish + Deployment | 2/2 | Complete | 2026-05-11 |
