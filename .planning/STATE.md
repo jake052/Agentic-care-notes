@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-05-11T11:39:35.469Z"
-last_activity: 2026-05-11 — Roadmap created
+status: ready_to_execute
+stopped_at: Phase 1 planned — 3 plans in 2 waves
+last_updated: "2026-05-11T13:00:00.000Z"
+last_activity: 2026-05-11 — Phase 1 planned
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 0
+  total_plans: 3
   completed_plans: 0
   percent: 0
 ---
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-05-11)
 ## Current Position
 
 Phase: 1 of 5 (Scaffold + AI Backbone)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-05-11 — Roadmap created
+Plan: 0 of 3 in current phase
+Status: Ready to execute
+Last activity: 2026-05-11 — Phase 1 planned (3 plans, 2 waves)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -74,7 +74,9 @@ None yet.
 
 - Open question: How does the AI recognise a "noteworthy event" to go deeper? Needs prompt engineering experimentation in Phase 2.
 - Open question: TARP vs. DARE note structure — must be decided before building /api/report in Phase 4.
-- Open question: Rate limit increment point — first chat message vs. dedicated /api/session/start call — decide in Phase 1.
+- Open question: How does the AI recognise a "noteworthy event" to go deeper? Needs prompt engineering experimentation in Phase 2.
+- Open question: TARP vs. DARE note structure — must be decided before building /api/report in Phase 4.
+- Planning decision: Rate limit increments on first /api/chat message via newSession:true flag (D-01, resolved).
 
 ## Deferred Items
 
@@ -84,6 +86,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-05-11T11:39:35.462Z
-Stopped at: Phase 1 context gathered
-Resume file: .planning/phases/01-scaffold-ai-backbone/01-CONTEXT.md
+Last session: 2026-05-11T13:00:00.000Z
+Stopped at: Phase 1 planned — 3 plans in 2 waves, verified, ready to execute
+Resume file: .planning/phases/01-scaffold-ai-backbone/01-01-PLAN.md
