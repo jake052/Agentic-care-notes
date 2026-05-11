@@ -117,7 +117,9 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   3. In a routine uneventful shift, the conversation completes in 2–3 exchanges without forcing unnecessary probes
   4. The opening question for each node is specific to setting and antecedent — not a generic "how did it go?" — and differs meaningfully across the three nodes
   5. Factual questions (what happened, what was noticed) appear before interpretive questions (what does that tell us) in every conversation
-**Plans:** TBD
+**Plans:** 1 plan
+Plans:
+- [ ] 06-01-PLAN.md — Per-node system prompts (five-stage arc, hedge detection, schema field targeting) + locked D-13 opening questions
 
 ### Phase 7: Report Synthesis Quality
 **Goal:** The generated note structurally separates worker observations from worker assessments, surfaces health and safety signals as a distinct section, and draws on all five depth layers from each node transcript — validated by the generated note as the test oracle.
@@ -141,5 +143,5 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 | 3. Timetable + Session Flow | 2/2 | Complete | 2026-05-11 |
 | 4. Note Generation | 2/2 | Complete | 2026-05-11 |
 | 5. Polish + Deployment | 2/2 | Complete | 2026-05-11 |
-| 6. Per-Node Conversation Model | 0/TBD | Not started | - |
+| 6. Per-Node Conversation Model | 0/1 | Not started | - |
 | 7. Report Synthesis Quality | 0/TBD | Not started | - |
