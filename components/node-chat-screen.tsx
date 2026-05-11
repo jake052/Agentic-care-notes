@@ -14,13 +14,7 @@ import { DefaultChatTransport } from 'ai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getOpeningQuestion } from '@/lib/opening-questions';
 import { useSession } from '@/lib/session-context';
-import type { AppUIMessage, DataNodeStatusPart, NodeId } from '@/lib/types';
-
-const NODE_LABELS: Record<NodeId, string> = {
-  'personal-care': 'Personal Care',
-  meals: 'Meals',
-  activities: 'Activities',
-};
+import { NODE_LABELS, type AppUIMessage, type DataNodeStatusPart, type NodeId } from '@/lib/types';
 
 export function NodeChatScreen() {
   const session = useSession();
