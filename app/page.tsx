@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useSession } from '@/lib/session-context';
+import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
 
 type SubmitState =
   | { kind: 'idle' }
@@ -64,22 +65,25 @@ export default function HomePage() {
       // Drain the stream to free the connection. We don't render it in Phase 1.
       if (response.body) {
         const reader = response.body.getReader();
-        // Read until done; ignore chunks (Phase 2 will consume them).
-        while (true) {
-          const { done } = await reader.read();
-          if (done) break;
+        try {
+          while (true) {
+            const { done } = await reader.read();
+            if (done) break;
+          }
+        } finally {
+          reader.cancel();
         }
       }
       setSubmit({ kind: 'idle' });
-    } catch (err) {
+    } catch {
       setSubmit({ kind: 'error', message: 'Network error. Try again.' });
     }
   }
 
   function handleReset() {
     session.resetSession();
-    setNameInput('Sarah Mitchell');
-    setShiftInput('Morning shift');
+    setNameInput(DEFAULT_PERSON_NAME);
+    setShiftInput(DEFAULT_SHIFT_TYPE);
     setSubmit({ kind: 'idle' });
   }
 

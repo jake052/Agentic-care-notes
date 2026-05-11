@@ -40,7 +40,7 @@ const ChatRequestSchema = z.object({
   newSession: z.boolean().optional(),
   nodeId: NodeIdSchema.optional(),
   personName: z.string().min(1).max(120).optional(),
-  exchangeNumber: z.number().int().positive().optional(),
+  exchangeNumber: z.number().int().positive().max(MAX_EXCHANGES_PER_NODE).optional(),
 });
 
 export async function POST(req: Request): Promise<Response> {

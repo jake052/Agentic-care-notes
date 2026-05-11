@@ -2,9 +2,10 @@ import type { UIMessage } from 'ai';
 
 export type NodeId = 'personal-care' | 'meals' | 'activities';
 
+// AI SDK v6 DataUIPart shape: payload is nested under `data`, not at the top level.
 export type DataNodeStatusPart = {
   type: 'data-node-status';
-  status: 'complete' | 'in-progress';
+  data: { status: 'complete' | 'in-progress' };
 };
 
 // AppUIMessage extends UIMessage with the custom data part for completion signals.
