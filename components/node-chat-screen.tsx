@@ -51,9 +51,11 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Intentionally mount-only: useChat only reads messages on initial render.
 
-  const { messages, sendMessage, status } = useChat<AppUIMessage>({
+  const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat' }), []);
+
+  const { messages, sendMessage, status, stop } = useChat<AppUIMessage>({
     messages: initialMessages,
-    transport: new DefaultChatTransport({ api: '/api/chat' }),
+    transport,
   });
 
   // Restore exchange count from stored transcript so the 7-turn cap survives re-entry.
@@ -81,7 +83,6 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
   }, []);
 
   const isBusy = status === 'submitted' || status === 'streaming';
-  const sendDisabled = isBusy || inputValue.trim().length === 0;
 
   // Typing indicator: visible during submitted/streaming until the AI has produced
   // its first text token. Including 'submitted' closes the 500ms-2s gap before
@@ -100,6 +101,8 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
         (p as DataNodeStatusPart).data.status === 'complete',
     ),
   );
+
+  const sendDisabled = isBusy || isNodeComplete || inputValue.trim().length === 0;
 
   function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setInputValue(e.target.value);
@@ -137,6 +140,7 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
   }
 
   function handleBack() {
+    stop();
     const hasUserMessage = messages.some((m) => m.role === 'user');
     session.setNodeMessages(activeNodeId, messages as AppUIMessage[]);
     session.setNodeStatus(activeNodeId, hasUserMessage ? 'in-progress' : 'incomplete');
