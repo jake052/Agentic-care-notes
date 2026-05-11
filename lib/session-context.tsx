@@ -4,7 +4,11 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { AppUIMessage, NodeId, NodeStatus, SessionState } from '@/lib/types';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
 
-type InitialState = SessionState & { sessionStarted: boolean };
+type InitialState = SessionState & {
+  sessionStarted: boolean;
+  currentScreen: 'start' | 'chat' | 'timetable';
+  activeNodeId: NodeId | null;
+};
 
 function buildInitialState(): InitialState {
   return {
@@ -14,6 +18,8 @@ function buildInitialState(): InitialState {
     nodeMessages: { 'personal-care': [], meals: [], activities: [] },
     handoverAnswer: null,
     sessionStarted: false,
+    currentScreen: 'start',
+    activeNodeId: null,
   };
 }
 
@@ -25,6 +31,7 @@ export type SessionContextValue = InitialState & {
   setHandoverAnswer: (answer: string | null) => void;
   startSession: () => void;
   resetSession: () => void;
+  navigateTo: (screen: 'start' | 'chat' | 'timetable', nodeId?: NodeId) => void;
 };
 
 export const SessionContext = createContext<SessionContextValue | null>(null);
@@ -67,6 +74,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState(buildInitialState());
   }, []);
 
+  const navigateTo = useCallback(
+    (screen: 'start' | 'chat' | 'timetable', nodeId?: NodeId) => {
+      setState((prev) => ({
+        ...prev,
+        currentScreen: screen,
+        activeNodeId: nodeId ?? null,
+      }));
+    },
+    [],
+  );
+
   const value = useMemo<SessionContextValue>(
     () => ({
       ...state,
@@ -77,8 +95,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setHandoverAnswer,
       startSession,
       resetSession,
+      navigateTo,
     }),
-    [state, setPersonName, setShiftType, setNodeStatus, setNodeMessages, setHandoverAnswer, startSession, resetSession],
+    [state, setPersonName, setShiftType, setNodeStatus, setNodeMessages, setHandoverAnswer, startSession, resetSession, navigateTo,],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
