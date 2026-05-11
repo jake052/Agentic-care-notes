@@ -5,6 +5,9 @@ import { useSession } from '@/lib/session-context';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
 import { NodeChatScreen } from '@/components/node-chat-screen';
 import { TimetableScreen } from '@/components/timetable-screen';
+import { TranscriptScreen } from '@/components/transcript-screen';
+import { HandoverScreen } from '@/components/handover-screen';
+import { PlaceholderNoteScreen } from '@/components/placeholder-note-screen';
 
 type SubmitState =
   | { kind: 'idle' }
@@ -26,15 +29,15 @@ export default function HomeRouter() {
   }
 
   if (session.currentScreen === 'transcript' && session.activeNodeId) {
-    return <div>Transcript placeholder</div>;
+    return <TranscriptScreen />;
   }
 
   if (session.currentScreen === 'handover') {
-    return <div>Handover placeholder</div>;
+    return <HandoverScreen />;
   }
 
   if (session.currentScreen === 'note') {
-    return <div>Note placeholder</div>;
+    return <PlaceholderNoteScreen />;
   }
 
   return <StartScreen />;
