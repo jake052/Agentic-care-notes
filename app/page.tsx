@@ -7,7 +7,7 @@ import { NodeChatScreen } from '@/components/node-chat-screen';
 import { TimetableScreen } from '@/components/timetable-screen';
 import { TranscriptScreen } from '@/components/transcript-screen';
 import { HandoverScreen } from '@/components/handover-screen';
-import { PlaceholderNoteScreen } from '@/components/placeholder-note-screen';
+import { NoteScreen } from '@/components/note-screen';
 
 type SubmitState =
   | { kind: 'idle' }
@@ -45,7 +45,7 @@ export default function HomeRouter() {
   }
 
   if (session.currentScreen === 'note') {
-    return <PlaceholderNoteScreen />;
+    return <NoteScreen />;
   }
 
   return <StartScreen />;
