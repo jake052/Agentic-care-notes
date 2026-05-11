@@ -71,7 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // SESS-04: reset clears ALL state, restores defaults.
   const resetSession = useCallback(() => {
-    setState(buildInitialState());
+    setState(buildInitialState);
   }, []);
 
   const navigateTo = useCallback(

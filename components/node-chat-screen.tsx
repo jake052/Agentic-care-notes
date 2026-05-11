@@ -14,7 +14,7 @@ import { DefaultChatTransport } from 'ai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getOpeningQuestion } from '@/lib/opening-questions';
 import { useSession } from '@/lib/session-context';
-import { NODE_LABELS, type AppUIMessage, type DataNodeStatusPart, type NodeId } from '@/lib/types';
+import { MAX_EXCHANGES_PER_NODE, NODE_LABELS, type AppUIMessage, type DataNodeStatusPart, type NodeId } from '@/lib/types';
 
 export function NodeChatScreen() {
   const session = useSession();
@@ -78,16 +78,6 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
 
   const isBusy = status === 'submitted' || status === 'streaming';
 
-  // Typing indicator: visible during submitted/streaming until the AI has produced
-  // its first text token. Including 'submitted' closes the 500ms-2s gap before
-  // the first byte arrives (RESEARCH Pitfall 1).
-  const lastMsg = messages.at(-1);
-  const lastMsgHasText =
-    lastMsg?.role === 'assistant' && lastMsg.parts.some((p) => p.type === 'text');
-  const showTypingIndicator = isBusy && !lastMsgHasText;
-
-  // Node completion: detect a data-node-status part with status === 'complete'.
-  // Access via part.data.status — NOT part.status (DataNodeStatusPart wraps payload in data).
   const isNodeComplete = messages.some((m) =>
     m.parts.some(
       (p) =>
@@ -96,7 +86,13 @@ function NodeChatScreenInner({ activeNodeId }: { activeNodeId: NodeId }) {
     ),
   );
 
-  const sendDisabled = isBusy || isNodeComplete || inputValue.trim().length === 0;
+  const lastMsg = messages.at(-1);
+  const lastMsgHasText =
+    lastMsg?.role === 'assistant' && lastMsg.parts.some((p) => p.type === 'text');
+  const showTypingIndicator = isBusy && !lastMsgHasText && !isNodeComplete;
+
+  const atExchangeLimit = exchangeCount >= MAX_EXCHANGES_PER_NODE;
+  const sendDisabled = isBusy || isNodeComplete || atExchangeLimit || inputValue.trim().length === 0;
 
   function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setInputValue(e.target.value);

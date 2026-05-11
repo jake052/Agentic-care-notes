@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useSession } from '@/lib/session-context';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
 import { NodeChatScreen } from '@/components/node-chat-screen';
@@ -20,7 +20,11 @@ const EMPTY_NAME_MESSAGE = "Please enter the person's name before starting.";
 export default function HomeRouter() {
   const session = useSession();
 
-  if (session.currentScreen === 'chat' && session.activeNodeId) {
+  if (session.currentScreen === 'chat') {
+    if (!session.activeNodeId) {
+      session.navigateTo(session.sessionStarted ? 'timetable' : 'start');
+      return null;
+    }
     return <NodeChatScreen />;
   }
 
@@ -28,7 +32,11 @@ export default function HomeRouter() {
     return <TimetableScreen />;
   }
 
-  if (session.currentScreen === 'transcript' && session.activeNodeId) {
+  if (session.currentScreen === 'transcript') {
+    if (!session.activeNodeId) {
+      session.navigateTo('timetable');
+      return null;
+    }
     return <TranscriptScreen />;
   }
 
@@ -48,6 +56,7 @@ function StartScreen() {
   const [nameInput, setNameInput] = useState(session.personName);
   const [shiftInput, setShiftInput] = useState(session.shiftType);
   const [submit, setSubmit] = useState<SubmitState>({ kind: 'idle' });
+  const abortRef = useRef<AbortController | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,12 +66,14 @@ function StartScreen() {
       return;
     }
 
-    // Persist edits to context (SESS-02).
     session.setPersonName(trimmedName);
     session.setShiftType(shiftInput.trim());
     session.startSession();
 
     setSubmit({ kind: 'submitting' });
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
       const response = await fetch('/api/chat', {
         method: 'POST',
@@ -80,7 +91,10 @@ function StartScreen() {
           personName: trimmedName,
           exchangeNumber: 1,
         }),
+        signal: controller.signal,
       });
+
+      if (controller.signal.aborted) return;
 
       if (response.status === 429) {
         setSubmit({ kind: 'error', message: RATE_LIMIT_MESSAGE });
@@ -90,7 +104,6 @@ function StartScreen() {
         setSubmit({ kind: 'error', message: 'Could not start session. Try again.' });
         return;
       }
-      // Drain the stream to free the connection. Phase 2 NodeChatScreen will render its own stream.
       if (response.body) {
         const reader = response.body.getReader();
         try {
@@ -102,15 +115,17 @@ function StartScreen() {
           reader.cancel();
         }
       }
+      if (controller.signal.aborted) return;
       setSubmit({ kind: 'idle' });
-      // Phase 2: after successful start, land on the timetable (stub in Plan 02; real in Phase 3).
       session.navigateTo('timetable');
-    } catch {
+    } catch (err) {
+      if (controller.signal.aborted) return;
       setSubmit({ kind: 'error', message: 'Network error. Try again.' });
     }
   }
 
   function handleReset() {
+    abortRef.current?.abort();
     session.resetSession();
     setNameInput(DEFAULT_PERSON_NAME);
     setShiftInput(DEFAULT_SHIFT_TYPE);
