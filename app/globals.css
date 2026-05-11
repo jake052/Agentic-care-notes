@@ -1,0 +1,9 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Brand kit v2 baseline — page background is Cream, body uses DM Sans, headings use Alegreya. */
+html, body {
+  background-color: #F4F2ED;
+  color: #5C554D;
+}
