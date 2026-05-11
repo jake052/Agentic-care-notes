@@ -7,7 +7,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 ## Phases
 
 - [x] **Phase 1: Scaffold + AI Backbone** - Next.js project, SessionContext, /api/chat route working end-to-end with curl (completed 2026-05-11)
-- [ ] **Phase 2: Core Chat Experience** - NodeChatScreen wired to /api/chat with streaming, typing indicator, iOS keyboard fix, node completion signal
+- [x] **Phase 2: Core Chat Experience** - NodeChatScreen wired to /api/chat with streaming, typing indicator, iOS keyboard fix, node completion signal (completed 2026-05-11)
 - [ ] **Phase 3: Timetable + Session Flow** - Timetable screen, node card states, phase transitions, handover screen
 - [ ] **Phase 4: Note Generation** - /api/report route, NoteScreen with streaming plain-text output, clipboard copy
 - [ ] **Phase 5: Polish + Deployment** - Error states, mobile abort/retry, rate limiting, Vercel deploy, pre-demo validation
@@ -91,7 +91,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Scaffold + AI Backbone | 3/3 | Complete   | 2026-05-11 |
-| 2. Core Chat Experience | 0/3 | Planned | - |
+| 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
 | 3. Timetable + Session Flow | 0/TBD | Not started | - |
 | 4. Note Generation | 0/TBD | Not started | - |
 | 5. Polish + Deployment | 0/TBD | Not started | - |
