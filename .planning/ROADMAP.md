@@ -6,7 +6,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 
 ## Phases
 
-- [ ] **Phase 1: Scaffold + AI Backbone** - Next.js project, SessionContext, /api/chat route working end-to-end with curl
+- [x] **Phase 1: Scaffold + AI Backbone** - Next.js project, SessionContext, /api/chat route working end-to-end with curl (completed 2026-05-11)
 - [ ] **Phase 2: Core Chat Experience** - NodeChatScreen wired to /api/chat with streaming, typing indicator, iOS keyboard fix, node completion signal
 - [ ] **Phase 3: Timetable + Session Flow** - Timetable screen, node card states, phase transitions, handover screen
 - [ ] **Phase 4: Note Generation** - /api/report route, NoteScreen with streaming plain-text output, clipboard copy
@@ -25,10 +25,10 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   3. The start screen shows a pre-populated name and shift type that the worker can edit and submit with one tap
   4. "Start new session" clears all context state and returns to the start screen
   5. The in-memory session counter increments on session start and rejects requests beyond 50/day
-**Plans:** 3 plans
-- [ ] 01-01-PLAN.md — Project scaffold, Tailwind brand tokens, fonts, shared types
-- [ ] 01-02-PLAN.md — /api/chat route with streaming, completeNode tool, rate limiting
-- [ ] 01-03-PLAN.md — SessionContext + Start screen + first POST to /api/chat
+**Plans:** 3/3 plans complete
+- [x] 01-01-PLAN.md — Project scaffold, Tailwind brand tokens, fonts, shared types
+- [x] 01-02-PLAN.md — /api/chat route with streaming, completeNode tool, rate limiting
+- [x] 01-03-PLAN.md — SessionContext + Start screen + first POST to /api/chat
 **UI hint**: yes
 
 ### Phase 2: Core Chat Experience
@@ -87,7 +87,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Scaffold + AI Backbone | 0/3 | Planned | - |
+| 1. Scaffold + AI Backbone | 3/3 | Complete   | 2026-05-11 |
 | 2. Core Chat Experience | 0/TBD | Not started | - |
 | 3. Timetable + Session Flow | 0/TBD | Not started | - |
 | 4. Note Generation | 0/TBD | Not started | - |

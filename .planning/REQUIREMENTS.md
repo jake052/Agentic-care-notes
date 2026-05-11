@@ -7,10 +7,10 @@
 
 ### Session
 
-- [ ] **SESS-01**: App displays pre-populated demo scenario (person name + shift type) so demos don't start from a blank state
-- [ ] **SESS-02**: Worker can edit person's name and shift type before starting
-- [ ] **SESS-03**: Worker can start a session with one tap
-- [ ] **SESS-04**: App resets fully on "Start new session" (all state cleared)
+- [x] **SESS-01**: App displays pre-populated demo scenario (person name + shift type) so demos don't start from a blank state
+- [x] **SESS-02**: Worker can edit person's name and shift type before starting
+- [x] **SESS-03**: Worker can start a session with one tap
+- [x] **SESS-04**: App resets fully on "Start new session" (all state cleared)
 
 ### Timetable
 
@@ -102,10 +102,10 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SESS-01 | Phase 1 | Pending |
-| SESS-02 | Phase 1 | Pending |
-| SESS-03 | Phase 1 | Pending |
-| SESS-04 | Phase 1 | Pending |
+| SESS-01 | Phase 1 | Complete |
+| SESS-02 | Phase 1 | Complete |
+| SESS-03 | Phase 1 | Complete |
+| SESS-04 | Phase 1 | Complete |
 | NODE-01 | Phase 1 | Pending |
 | NODE-11 | Phase 1 | Pending |
 | TECH-05 | Phase 1 | Pending |
