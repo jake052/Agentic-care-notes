@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSession } from '@/lib/session-context';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
+import { PlaceholderTimetableScreen } from '@/components/placeholder-timetable-screen';
 
 type SubmitState =
   | { kind: 'idle' }
@@ -12,7 +13,26 @@ type SubmitState =
 const RATE_LIMIT_MESSAGE = "Today's demo limit has been reached. Please try again tomorrow.";
 const EMPTY_NAME_MESSAGE = "Please enter the person's name before starting.";
 
-export default function HomePage() {
+export default function HomeRouter() {
+  const session = useSession();
+
+  if (session.currentScreen === 'chat' && session.activeNodeId) {
+    // Plan 03 replaces this branch with <NodeChatScreen />.
+    return (
+      <main className="min-h-screen bg-cream flex flex-col items-center justify-center px-6">
+        <p className="font-sans text-base text-stone">Loading chat…</p>
+      </main>
+    );
+  }
+
+  if (session.currentScreen === 'timetable') {
+    return <PlaceholderTimetableScreen />;
+  }
+
+  return <StartScreen />;
+}
+
+function StartScreen() {
   const session = useSession();
   const [nameInput, setNameInput] = useState(session.personName);
   const [shiftInput, setShiftInput] = useState(session.shiftType);
@@ -31,9 +51,6 @@ export default function HomePage() {
     session.setShiftType(shiftInput.trim());
     session.startSession();
 
-    // SESS-03: one-tap submit dispatches a single POST to /api/chat with newSession:true.
-    // Phase 1 does NOT render the streamed response — that is Phase 2's first task.
-    // We still consume the body so the connection closes cleanly and we can detect 429.
     setSubmit({ kind: 'submitting' });
     try {
       const response = await fetch('/api/chat', {
@@ -62,7 +79,7 @@ export default function HomePage() {
         setSubmit({ kind: 'error', message: 'Could not start session. Try again.' });
         return;
       }
-      // Drain the stream to free the connection. We don't render it in Phase 1.
+      // Drain the stream to free the connection. Phase 2 NodeChatScreen will render its own stream.
       if (response.body) {
         const reader = response.body.getReader();
         try {
@@ -75,6 +92,8 @@ export default function HomePage() {
         }
       }
       setSubmit({ kind: 'idle' });
+      // Phase 2: after successful start, land on the timetable (stub in Plan 02; real in Phase 3).
+      session.navigateTo('timetable');
     } catch {
       setSubmit({ kind: 'error', message: 'Network error. Try again.' });
     }
@@ -93,18 +112,15 @@ export default function HomePage() {
   return (
     <main className="min-h-screen bg-cream flex flex-col items-center justify-center px-6 pt-12">
       <div className="w-full max-w-sm">
-        {/* App name + sage bar (UI-SPEC Layout section) */}
         <h1 className="font-serif text-[28px] font-semibold leading-none text-bark">
           PHP Care Notes
         </h1>
         <div className="w-7 h-0.5 bg-sage mt-1" aria-hidden="true" />
 
-        {/* Screen heading */}
         <h2 className="font-serif text-2xl font-semibold leading-tight text-bark mt-6">
           Who are you supporting today?
         </h2>
 
-        {/* Form card */}
         <form
           onSubmit={handleSubmit}
           className="mt-6 bg-white rounded-2xl p-6 border border-pampas shadow-card"
@@ -153,7 +169,6 @@ export default function HomePage() {
           </button>
         </form>
 
-        {/* SESS-04: Start new session link, only visible after a session has been started */}
         {session.sessionStarted && (
           <button
             type="button"
