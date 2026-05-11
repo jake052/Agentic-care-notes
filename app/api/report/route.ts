@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
       const result = streamText({
         model: openai('gpt-4o'),
         system: buildReportPrompt({ personName, shiftType, nodeMessages, handoverAnswer }),
-        messages: [],
+        messages: [{ role: 'user', content: 'Generate the care note.' }],
       });
       writer.merge(result.toUIMessageStream());
     },

@@ -59,6 +59,15 @@ export function NoteScreen() {
             } catch {
               // Skip unparseable protocol lines
             }
+          } else if (line.startsWith('data: ')) {
+            try {
+              const event = JSON.parse(line.slice(6));
+              if (event.type === 'text-delta' && typeof event.delta === 'string') {
+                setNoteText((prev) => prev + event.delta);
+              }
+            } catch {
+              // Skip unparseable SSE lines
+            }
           }
         }
 
