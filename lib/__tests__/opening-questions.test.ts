@@ -33,31 +33,31 @@ describe('OPENING_QUESTION_TEMPLATES', () => {
 describe('getOpeningQuestion', () => {
   it('returns the correct question for personal-care with Sarah', () => {
     expect(getOpeningQuestion('personal-care', 'Sarah')).toBe(
-      "How did Sarah's personal care go this morning?"
+      "Walk me through Sarah's personal care — what did you help with and how were they when you started?"
     );
   });
 
   it('returns the correct question for meals with Sarah', () => {
     expect(getOpeningQuestion('meals', 'Sarah')).toBe(
-      'How did Sarah go with meals today?'
+      'Walk me through mealtimes with Sarah — what did they have, and how were they with eating?'
     );
   });
 
   it('returns the correct question for activities with Sarah', () => {
     expect(getOpeningQuestion('activities', 'Sarah')).toBe(
-      'What activities did Sarah take part in this shift?'
+      'Walk me through what Sarah got up to today — what were they doing and where were they based?'
     );
   });
 
   it('interpolates a different name correctly (Mohammed)', () => {
     expect(getOpeningQuestion('personal-care', 'Mohammed')).toBe(
-      "How did Mohammed's personal care go this morning?"
+      "Walk me through Mohammed's personal care — what did you help with and how were they when you started?"
     );
   });
 
   it('interpolates a name with spaces correctly', () => {
     expect(getOpeningQuestion('meals', 'Mary Jane')).toBe(
-      'How did Mary Jane go with meals today?'
+      'Walk me through mealtimes with Mary Jane — what did they have, and how were they with eating?'
     );
   });
 });
