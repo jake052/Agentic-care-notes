@@ -1,7 +1,8 @@
 ---
 phase: 1
 slug: scaffold-ai-backbone
-status: draft
+status: approved
+reviewed_at: 2026-05-11
 shadcn_initialized: false
 preset: none
 created: 2026-05-11
@@ -51,18 +52,18 @@ Exceptions: Start button minimum height is 52px (exceeds 44px TECH-04 tap-target
 | Role | Size | Weight | Line Height | Tailwind |
 |------|------|--------|-------------|---------|
 | Body | 16px | 400 (regular) | 1.5 | `text-base font-normal leading-normal` |
-| Label | 14px | 500 (medium) | 1.4 | `text-sm font-medium leading-snug` |
+| Label | 14px | 400 (regular) | 1.4 | `text-sm font-normal leading-snug` |
 | Heading | 24px | 600 (semibold) | 1.2 | `text-2xl font-semibold leading-tight` |
-| Display | 28px | 700 (bold) | 1.15 | `text-[28px] font-bold leading-none` |
+| Display | 28px | 600 (semibold) | 1.15 | `text-[28px] font-semibold leading-none` |
 
-**Weights in use:** regular (400) for body/placeholder text, medium (500) for form labels, semibold (600) for headings, bold (700) for the app display name only.
+**Weights in use:** regular (400) for body, placeholder text, and form labels; semibold (600) for headings and the app display name.
 
 **Phase 1 elements:**
 - App name "PHP Care Notes" → Display
 - Screen heading "Who are you supporting today?" → Heading
 - Form labels ("Person's name", "Shift type") → Label
 - Input values and placeholder text → Body
-- Start button label → Label (500, 16px, uppercase tracking: none)
+- Start button label → Label (400, 14px, uppercase tracking: none)
 
 ---
 
@@ -197,7 +198,7 @@ No third-party component registries are used in Phase 1.
 
 This spec is the design system baseline for Phases 2–5. Downstream phases must:
 1. Adopt the same spacing scale (multiples of 4)
-2. Adopt the same type scale (4 roles, 4 sizes, 4 weights)
+2. Adopt the same type scale (4 roles, 4 sizes, 2 weights)
 3. Adopt the same color palette (white/gray-100/gray-900/blue-600)
 4. Only extend — do not redefine — these tokens unless a CONTEXT.md decision explicitly overrides
 
