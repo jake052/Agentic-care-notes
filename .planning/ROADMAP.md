@@ -45,7 +45,7 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 **Plans:** 3 plans
 - [x] 02-01-PLAN.md — Foundation tokens: sage-tint Tailwind color, .chat-typing-dot keyframes in globals.css, OPENING_QUESTIONS constants module
 - [x] 02-02-PLAN.md — SessionContext navigation extension (currentScreen, activeNodeId, navigateTo), PlaceholderTimetableScreen stub, HomeRouter refactor of app/page.tsx
-- [ ] 02-03-PLAN.md — NodeChatScreen component (streaming, typing indicator, completion detection, Done/Back, iOS keyboard fix) wired into HomeRouter chat branch
+- [x] 02-03-PLAN.md — NodeChatScreen component (streaming, typing indicator, completion detection, Done/Back, iOS keyboard fix) wired into HomeRouter chat branch
 **UI hint**: yes
 
 ### Phase 3: Timetable + Session Flow
