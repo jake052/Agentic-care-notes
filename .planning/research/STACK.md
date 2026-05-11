@@ -1,298 +1,138 @@
 # Stack Research
 
-**Project:** PHP Agentic Care Notes
+**Project:** PHP Agentic Care Notes — v1.1 Reflective Interviewing
+**Milestone:** Per-node system prompt redesign
 **Researched:** 2026-05-11
+**Scope:** Prompt engineering changes only — existing stack not re-researched
 
 ---
 
-## Recommended Packages & Versions
+## Summary
 
-Confirmed from npm registry (live, not assumed):
+The redesign from a single `buildSystemPrompt()` to three separate per-node prompt functions is a pure TypeScript refactor. No new runtime packages are required. The existing stack already provides everything needed:
 
-| Package | Version | Purpose |
-|---------|---------|---------|
-| `ai` | `^6.0.177` | Core SDK — streamText, createUIMessageStream, UIMessage types |
-| `@ai-sdk/react` | `^3.0.179` | React bindings — useChat hook |
-| `@ai-sdk/anthropic` | `^3.0.76` | Anthropic provider — claude-sonnet-4-6 |
-| `zod` | `^3.x` | Schema validation for structured output |
-| `next` | `15.x` | App Router framework |
+- Next.js 15, Vercel AI SDK v6, `@ai-sdk/openai` (gpt-4o), Zod, Tailwind — all unchanged
+- Vitest is already installed and there is a working test suite in `lib/__tests__/`
+- `lib/system-prompt.ts` already exports a typed `SystemPromptInput` and `NODE_LABELS` — the refactor splits the single function body into three named functions behind the same dispatcher signature
 
-**Note on versioning:** The major version split (ai@6, @ai-sdk/*@3) is intentional and correct. The `@ai-sdk/` provider packages track their own semver independently from the `ai` core package. This is not a mismatch.
+The only genuine decision is whether to add a prompt evaluation tool. Verdict: use `promptfoo` as an ad hoc CLI via `npx` (never installed as a project dependency). For automated regression testing of prompt text, extend the existing Vitest suite with deterministic string assertions — zero new packages.
 
-Install:
+---
+
+## New packages needed
+
+**None.**
+
+The `@ai-sdk/openai` package (already in `package.json` as `^3.0.63`) is the live provider. `@ai-sdk/anthropic` appears in CLAUDE.md from prior research but the actual route (`app/api/chat/route.ts`) uses `openai('gpt-4o')`. This is already resolved — no change needed.
+
+### Optional dev tool: promptfoo (via npx, not installed)
+
+| Property | Value |
+|----------|-------|
+| Package | `promptfoo` |
+| Version | `0.121.11` (latest as of research date) |
+| Install method | `npx promptfoo@latest` — ad hoc, never added to `package.json` |
+| Purpose | YAML-driven CLI for evaluating LLM prompt outputs against test cases with semantic similarity and LLM-graded rubric assertions |
+| Why not a dependency | ~50 MB unpacked with a large dependency tree — inappropriate for a demo project |
+
+Usage pattern during prompt iteration:
+
 ```bash
-npm install ai @ai-sdk/react @ai-sdk/anthropic zod
+# Run ad hoc during prompt development — never in CI
+npx promptfoo@latest eval --config promptfoo.yaml
+npx promptfoo@latest view  # web UI to compare results
 ```
+
+A `promptfoo.yaml` eval config can be committed to the repo root for repeatability, or gitignored if it contains API keys in the provider config.
+
+**Confidence:** MEDIUM — package size confirmed via npm info, Vitest integration pattern confirmed via official promptfoo docs. The ~50MB figure is the npm download size, not final disk footprint, which will be similar.
 
 ---
 
-## Key API Patterns
+## What NOT to add
 
-### 1. API Route Handler — `app/api/chat/route.ts`
+### Langfuse / OpenTelemetry / SigNoz (observability platforms)
 
-The canonical v5/v6 pattern uses `convertToModelMessages` (async), `UIMessage` types, and `toUIMessageStreamResponse()`:
+The Vercel AI SDK v6 has a built-in `experimental_telemetry` hook (lifecycle callbacks: `onStart`, `onStepFinish`, `onFinish`) that feeds platforms like Langfuse or SigNoz for production prompt monitoring. This is overkill for a controlled investor demo with no persistent users and no production traffic to monitor. The telemetry hooks are observability tools — they capture what happened, they do not assert whether it was good.
 
-```typescript
-import { anthropic } from '@ai-sdk/anthropic';
-import { convertToModelMessages, streamText, UIMessage } from 'ai';
+**Confidence:** HIGH — telemetry docs reviewed directly, confirmed the hooks exist and are opt-in, confirmed no built-in evaluation primitives.
 
-export const maxDuration = 30; // Required — see Vercel timeout section below
+### DeepEval / RAGAS / LangSmith evals
 
-export async function POST(req: Request) {
-  const { messages }: { messages: UIMessage[] } = await req.json();
+Python-native frameworks or additional platform SDKs. Adding a Python toolchain to a pure TypeScript/Node project to evaluate system prompts creates unnecessary complexity for a demo. Vitest already runs with `npm test`; keep prompt assertions in the same runner.
 
-  const result = streamText({
-    model: anthropic('claude-sonnet-4-6'),
-    system: 'You are a care note assistant...', // 'system' still works in v6
-    messages: await convertToModelMessages(messages), // async in v5+
-  });
+### `@langchain/core` or any prompt-template library
 
-  return result.toUIMessageStreamResponse();
-}
-```
+The three system prompts are 15–30 lines of TypeScript string interpolation. Template libraries add abstraction without solving a real problem at this scale. The existing `buildSystemPrompt` pattern (array of strings joined with `\n`) is already readable and sufficient — just split into three functions.
 
-**Model string confirmed:** `'claude-sonnet-4-6'` — dateless format, pinned snapshot, not an alias.
+### `generateObject` / `streamObject` for structured prompt output
 
-### 2. useChat Hook — `app/page.tsx` (or any client component)
-
-The v5+ hook API is significantly different from v3/v4. Key changes:
-- `sendMessage()` replaces `handleSubmit` + `append`
-- `input` state is **not managed by the hook** — must be manual
-- `messages[n].parts` array replaces `messages[n].content` string
-- `DefaultChatTransport` replaces direct `api` string (though `api` shorthand still works for simple cases)
-- `status` replaces `isLoading` boolean
-
-```typescript
-'use client';
-
-import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport } from 'ai';
-import { useState } from 'react';
-
-export default function ChatPage() {
-  const [input, setInput] = useState('');
-
-  const { messages, sendMessage, status, stop } = useChat({
-    transport: new DefaultChatTransport({ api: '/api/chat' }),
-  });
-
-  return (
-    <>
-      {messages.map(message => (
-        <div key={message.id}>
-          <strong>{message.role === 'user' ? 'You' : 'AI'}:</strong>
-          {message.parts.map((part, i) =>
-            part.type === 'text' ? <span key={i}>{part.text}</span> : null
-          )}
-        </div>
-      ))}
-
-      {status === 'streaming' && (
-        <button onClick={stop}>Stop</button>
-      )}
-
-      <form onSubmit={e => {
-        e.preventDefault();
-        if (input.trim()) {
-          sendMessage({ text: input });
-          setInput('');
-        }
-      }}>
-        <input
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          disabled={status !== 'ready'}
-        />
-        <button type="submit" disabled={status !== 'ready'}>Send</button>
-      </form>
-    </>
-  );
-}
-```
-
-**`status` values:** `'ready'` | `'streaming'` | `'submitted'` | `'error'`
-
-### 3. Injecting JSON Alongside Streamed Text (node_complete signal)
-
-This is the correct v5/v6 approach for the node_complete pattern. The old `StreamData` class is **removed** — use `createUIMessageStream` with typed `data-*` parts.
-
-**Server — `app/api/chat/route.ts`:**
-
-```typescript
-import { anthropic } from '@ai-sdk/anthropic';
-import {
-  convertToModelMessages,
-  createUIMessageStreamResponse,
-  createUIMessageStream,
-  streamText,
-  UIMessage,
-} from 'ai';
-
-export const maxDuration = 30;
-
-export async function POST(req: Request) {
-  const { messages }: { messages: UIMessage[] } = await req.json();
-
-  const stream = createUIMessageStream({
-    execute: async ({ writer }) => {
-      const result = streamText({
-        model: anthropic('claude-sonnet-4-6'),
-        system: 'You are a care note assistant...',
-        messages: await convertToModelMessages(messages),
-        onFinish: async ({ text }) => {
-          // Detect node completion from the full response text
-          // and write a typed data part into the same stream
-          if (text.includes('"node_complete":true')) {
-            writer.write({
-              type: 'data-nodeComplete',
-              data: { nodeId: 'personal-care', complete: true },
-            });
-          }
-        },
-      });
-
-      writer.merge(result.toUIMessageStream());
-    },
-  });
-
-  return createUIMessageStreamResponse({ stream });
-}
-```
-
-**Client — receiving the signal:**
-
-Two options. Option A — `onData` callback (for transient signals, not stored in message history):
-
-```typescript
-const { messages, sendMessage } = useChat({
-  transport: new DefaultChatTransport({ api: '/api/chat' }),
-  onData: (dataPart) => {
-    if (dataPart.type === 'data-nodeComplete') {
-      // dataPart.data = { nodeId: 'personal-care', complete: true }
-      markNodeComplete(dataPart.data.nodeId);
-    }
-  },
-});
-```
-
-Option B — persist in message parts (accessible via `message.parts`). Use `transient: true` on the `writer.write()` call to suppress persistence when you only need the event.
-
-**Recommendation for this project:** Use `transient: true` + `onData` callback. The node_complete signal is a side-effect event, not message content — it shouldn't clutter the message history.
-
-### 4. Anthropic Provider Setup
-
-Simple usage (reads `ANTHROPIC_API_KEY` env var automatically):
-
-```typescript
-import { anthropic } from '@ai-sdk/anthropic';
-
-const model = anthropic('claude-sonnet-4-6');
-```
-
-Custom configuration (if needed — e.g., custom baseURL, explicit API key):
-
-```typescript
-import { createAnthropic } from '@ai-sdk/anthropic';
-
-const anthropic = createAnthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY,
-});
-
-const model = anthropic('claude-sonnet-4-6');
-```
-
-`.env.local`:
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
+These are deprecated in AI SDK v6. The existing `completeNode` tool-call pattern for node completion signalling is already the correct v6 approach. No change needed.
 
 ---
 
-## Breaking Changes / Gotchas
+## Integration notes
 
-### From v3/v4 to v5/v6 (the big migration)
+### Per-node prompt refactor: zero call-site changes
 
-The v5 release was the major breaking change generation. v6 added relatively minor changes on top. If any tutorial, blog post, or StackOverflow answer uses these patterns, it is **outdated**:
-
-| Old (v3/v4) | New (v5/v6) | Notes |
-|-------------|-------------|-------|
-| `useChat({ api: '/api/chat' })` | `useChat({ transport: new DefaultChatTransport({ api: '/api/chat' }) })` | `api` shorthand still works as sugar but transport is the canonical approach |
-| `const { input, handleInputChange, handleSubmit } = useChat()` | Input state is **manual** — `useState('')` + `sendMessage({ text: input })` | Hook no longer manages input |
-| `append({ role: 'user', content: '...' })` | `sendMessage({ text: '...' })` | `append` removed |
-| `message.content` (string) | `message.parts` (array of typed parts) | Flat string is gone |
-| `isLoading` boolean | `status === 'streaming'` | Status is a string enum |
-| `StreamData` class | `createUIMessageStream` + `writer.write({ type: 'data-*' })` | StreamData completely removed |
-| `CoreMessage` type | `ModelMessage` type | Renamed |
-| `convertToCoreMessages()` | `convertToModelMessages()` — now async, must be awaited | Async in v5+ |
-| `generateObject` / `streamObject` | `streamText` with `Output.object()` | Deprecated in v6 |
-| `writeData()` / `writeMessageAnnotation()` | Removed entirely | Use custom data parts |
-
-### v6-specific changes on top of v5
-
-- `Experimental_Agent` replaced by `ToolLoopAgent`
-- Tool helpers renamed: `isToolUIPart()` → `isStaticToolUIPart()`, etc. (unlikely to affect this project)
-- `generateObject`/`streamObject` deprecated (use `streamText` + `Output.object()` instead)
-- Provider packages bumped to `@ai-sdk/*@^3.0.0` alongside `ai@^6.0.0`
-
-### Next.js 15 App Router Specifics
-
-**`maxDuration` is mandatory for streaming on Vercel.** Without it, the default function timeout applies, and long LLM responses will be cut off mid-stream.
+`/api/chat/route.ts` calls `buildSystemPrompt(input)` at line 83. That call site does not change. The refactor is internal to `lib/system-prompt.ts`:
 
 ```typescript
-// Every route handler doing AI streaming needs this
-export const maxDuration = 30;
+// lib/system-prompt.ts — new shape
+export function buildPersonalCarePrompt(input: SystemPromptInput): string { ... }
+export function buildMealsPrompt(input: SystemPromptInput): string { ... }
+export function buildActivitiesPrompt(input: SystemPromptInput): string { ... }
+
+// Dispatcher — keeps route.ts unchanged
+export function buildSystemPrompt(input: SystemPromptInput): string {
+  switch (input.nodeId) {
+    case 'personal-care': return buildPersonalCarePrompt(input);
+    case 'meals':         return buildMealsPrompt(input);
+    case 'activities':    return buildActivitiesPrompt(input);
+  }
+}
 ```
 
-**Vercel free tier (Hobby) limits:**
-- Max function duration: 300 seconds (configurable up to 300s on Hobby)
-- `maxDuration = 30` is safe and appropriate for this app (responses are short by spec)
-- Memory: 2 GB / 1 vCPU — not a concern for this app
-- I/O wait (waiting for Anthropic API) does **not** count against active CPU billing
+TypeScript's exhaustive `switch` on the `NodeId` union catches missing branches at compile time. No Zod schema changes needed in `route.ts`.
 
-**Runtime choice — use Node.js runtime, not Edge:**
-- Do not add `export const runtime = 'edge'` to the route handler
-- Edge runtime has a 25-second response-start deadline and ~25 MB memory ceiling
-- Node.js runtime is the default and correct choice here
-- All AI SDK streaming works natively with Node.js runtime + standard fetch
+### Opening questions: same structural pattern
 
-**App Router `'use client'` boundary:**
-- `useChat` is a client hook — any component using it must have `'use client'` at the top
-- The API route (`app/api/chat/route.ts`) is server-only — no `'use client'` there
+`lib/opening-questions.ts` currently uses a `Record<NodeId, string>` template map. The milestone requires new opening questions targeting setting and antecedent (Layer 1 of the five-stage model). The refactor can replace the shared record with three named constants or a per-node getter. The `getOpeningQuestion(nodeId, personName)` call site on the client does not change.
 
-**Request body size limit:** Vercel enforces a 4.5 MB limit on function request/response bodies. For a demo with 7 exchanges per node × 3 nodes × short messages, this is not a concern, but worth knowing.
+### Vitest: extend existing suite, no new runner needed
 
-**In-memory rate limiting** (50 sessions/day in spec) must live in a module-level variable in the route handler. This works on Vercel but resets on cold starts and does not persist across function instances. Acceptable for a controlled demo environment.
+The project has `vitest@^4.1.5` and a working test in `lib/__tests__/opening-questions.test.ts` using `describe`/`it`/`expect`. Add:
 
-### System Prompt Naming
+- `lib/__tests__/system-prompt.test.ts` — deterministic assertions against the prompt strings from each per-node builder: confirms required rule strings are present (e.g., "ONE question", "60 words", node-specific clinical phrases), confirms `{safeName}` interpolation, confirms the dispatcher routes correctly.
 
-Context7 docs show a v7 migration guide that renames `system` to `instructions` in `streamText`. This is a **v7 change, not v6**. In v6, `system` is still the correct parameter name. Do not use `instructions` yet.
+These tests are fast, free (no API calls), and provide regression protection against accidental prompt degradation when iterating on the five-stage depth model wording.
+
+### `SystemPromptInput` type: unchanged
+
+`{ personName, nodeId, exchangeNumber, maxExchanges }` — the per-node functions take the same type and simply ignore `nodeId` internally (the function name encodes the node). No changes to `lib/types.ts`.
+
+### Report prompt: parallel but independent
+
+`lib/report-prompt.ts` is a separate file and function. The milestone scope includes aligning it with the schema (observations vs. assessments vs. next-shift flags, TARP structure). This is a parallel refactor, not dependent on the per-node system prompt split. Tackle them in sequence within the same milestone phase.
 
 ---
 
-## Confidence Notes
+## Confidence assessment
 
-| Claim | Confidence | Source |
-|-------|------------|--------|
-| Package versions (`ai@6.0.177`, `@ai-sdk/react@3.0.179`, `@ai-sdk/anthropic@3.0.76`) | HIGH | npm registry live check |
-| Model string `claude-sonnet-4-6` | HIGH | Anthropic official docs (platform.claude.com) |
-| `useChat` API (sendMessage, parts, status, transport) | HIGH | Context7 / vercel/ai repo docs |
-| `convertToModelMessages` is async in v5+ | HIGH | Official migration guide |
-| `StreamData` removed in v5 | HIGH | Official v5 migration guide |
-| `createUIMessageStream` + `writer.write` for JSON injection | HIGH | Context7 / vercel/ai repo docs |
-| `onData` callback for transient data parts in `useChat` | HIGH | Context7 / vercel/ai repo docs |
-| Vercel Hobby max duration 300s | HIGH | Vercel official docs (vercel.com/docs/functions/limitations) |
-| `system` param still valid in v6 (not renamed to `instructions` yet) | MEDIUM | v7 migration guide implies v6 still uses `system`; v6 migration guide confirms no such rename |
-| In-memory rate limiting behaviour across cold starts | MEDIUM | Standard Vercel/serverless platform behaviour, not explicitly tested |
-| No edge runtime gotchas beyond documented limits | MEDIUM | Vercel docs + WebSearch; recommendation to use Node.js runtime is well-supported |
+| Area | Confidence | Notes |
+|------|------------|-------|
+| No new runtime packages needed | HIGH | Verified against actual `package.json` and `route.ts` |
+| Dispatcher pattern + TypeScript exhaustiveness | HIGH | Standard TypeScript pattern, no library needed |
+| AI SDK v6 has no built-in eval primitives | HIGH | Telemetry docs reviewed directly |
+| promptfoo via npx for ad hoc eval | MEDIUM | Package confirmed on npm, integration pattern confirmed via docs; footprint confirmed as large |
+| Vitest sufficient for prompt string assertions | HIGH | Already running in project, existing test reviewed |
 
 ---
 
 ## Sources
 
-- [Vercel AI SDK — Context7 docs](https://context7.com/vercel/ai) (live docs from vercel/ai repo)
-- [AI SDK v6 Migration Guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-6-0)
-- [AI SDK v5 Migration Guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-5-0)
-- [AI SDK v6 Blog Post — Vercel](https://vercel.com/blog/ai-sdk-6)
-- [Anthropic Models Overview](https://platform.claude.com/docs/en/about-claude/models/overview)
-- [Vercel Functions Limits](https://vercel.com/docs/functions/limitations)
-- [AI SDK Getting Started — Next.js App Router](https://ai-sdk.dev/docs/getting-started/nextjs-app-router)
+- [Vercel AI SDK — Telemetry docs](https://ai-sdk.dev/docs/ai-sdk-core/telemetry) — no built-in eval confirmed
+- [Promptfoo — Jest/Vitest integration guide](https://www.promptfoo.dev/docs/integrations/jest/)
+- [Promptfoo on npm](https://www.npmjs.com/package/promptfoo) — version `0.121.11`, ~50 MB footprint
+- [Promptfoo GitHub](https://github.com/promptfoo/promptfoo) — actively maintained
+- [AI SDK v6 blog post — Vercel](https://vercel.com/blog/ai-sdk-6) — v6 telemetry feature set confirmed

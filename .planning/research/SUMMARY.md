@@ -1,190 +1,166 @@
-# Research Summary — PHP Agentic Care Notes
+# Research Summary: v1.1 Reflective Interviewing
 
-**Synthesized:** 2026-05-11
-**From:** STACK.md, FEATURES.md, ARCHITECTURE.md, PITFALLS.md, PROJECT.md
-
----
-
-## Stack (confirmed)
-
-Verified against npm registry and official docs — do not substitute versions.
-
-| Package | Version | Notes |
-|---------|---------|-------|
-| `ai` | `^6.0.177` | Core SDK — `streamText`, `createUIMessageStream`, `UIMessage` |
-| `@ai-sdk/react` | `^3.0.179` | `useChat` hook |
-| `@ai-sdk/anthropic` | `^3.0.76` | Anthropic provider |
-| `zod` | `^3.x` | Schema validation |
-| `next` | `15.x` | App Router |
-
-**The major version split is intentional.** `ai@6` and `@ai-sdk/*@3` are correct together — not a mismatch.
-
-**Model string:** `claude-sonnet-4-6` — dateless snapshot, not an alias.
-
-**Critical v5/v6 API changes that will break code copied from older tutorials:**
-
-- `useChat` input is **not managed by the hook** — use `useState('')` + `sendMessage({ text: input })`
-- `sendMessage()` replaces both `handleSubmit` and `append`
-- `message.content` (string) is gone — use `message.parts` (typed array)
-- `isLoading` boolean is gone — use `status === 'streaming'`
-- `StreamData` class is removed — use `createUIMessageStream` + `writer.write({ type: 'data-*' })`
-- `convertToCoreMessages()` is gone — use `await convertToModelMessages()` (now async)
-- `CoreMessage` type is gone — use `ModelMessage`
-- `system` param still correct in v6 — do NOT use `instructions` (that is a v7 change)
-- `generateObject`/`streamObject` deprecated — use `streamText` with `Output.object()`
-
-**Vercel / Next.js 15 specifics:**
-- `export const maxDuration = 30` required on every streaming route handler
-- Use Node.js runtime (default) — do NOT set `export const runtime = 'edge'`
-- `params` and `searchParams` in page components are now Promises — always `await` them
-- `fetch()` and GET routes are no longer cached by default in Next.js 15
+**Project:** PHP Agentic Care Notes
+**Synthesised:** 2026-05-11
+**Sources:** STACK.md, FEATURES.md, ARCHITECTURE.md, PITFALLS.md
 
 ---
 
-## Must-Know Architecture Decisions
+## Executive Summary
 
-### 1. Session state lives in React Context, not per-component
+v1.1 is a prompt engineering milestone, not a feature milestone. The app already ships with a working conversation loop, node completion signals, and note generation. The gap is that the current prompts treat all nodes identically and do not enforce any structure on question order, depth, or observation/interpretation separation. The goal is to replace the single generic `buildSystemPrompt` with per-node prompts that implement the PHP five-stage depth model (what happened → what noticed → what done → what it means → what changes) and its supporting mechanics: uncertainty probe rules, contextual follow-up language, and observation/interpretation gating.
 
-A `SessionContext` holds all session state: phase enum, active node ID, per-node message arrays, session metadata, handover text, and the generated note. Every screen reads from and writes to this context. No prop-drilling, no global state library needed.
+The key finding from research is that reflective depth models require explicit per-turn state injection, not passive guidelines. An LLM given a list of stages it should "guide the conversation through" will conflate, skip, or collapse stages whenever worker answers are broad enough to superficially satisfy multiple stages at once. This failure is silent — conversations look fine, notes look fine, but the middle stages (what was noticed, what was done) end up empty. The fix is to treat the current `exchangeNumber` as an implicit stage proxy and inject the active stage name and its allowed question types as hard rules on every turn. No new state machinery is needed.
 
-```
-sessionPhase: 'start' | 'timetable' | 'node-chat' | 'handover' | 'note' | 'done'
-```
-
-The session is linear and deterministic. A plain `useState` typed union is sufficient — XState is overkill for 6 states.
-
-### 2. Three separate `useChat` instances, messages lifted to context
-
-`useChat` manages one conversation at a time. The correct pattern for 3 independent node conversations:
-
-- Mount one `useChat` inside `NodeChatScreen`, scoped to `activeNodeId`
-- Initialise it with stored messages from context (`messages: storedMessages`)
-- On each turn, sync updated messages back to context via `useEffect`
-- When the worker re-enters a node, restore from context
-
-The v5 `id` parameter no longer creates a global shared registry — it does NOT auto-sync across components. Explicit context storage is required.
-
-### 3. Node completion via typed data parts, not embedded JSON text-parsing
-
-The PROJECT.md spec describes embedding `---JSON---\n{ "node_complete": true }` in the LLM's text response. Do not implement this. It is fragile (partial chunks corrupt the parse), deprecated by the SDK, and will produce false-positive completions.
-
-The correct v5/v6 pattern:
-- Server: use `createUIMessageStream` + `writer.write({ type: 'data-node-status', data: { node_complete: true } })` inside `onFinish`
-- Client: read from `message.parts` or the `onData` callback — never parse raw text chunks
-
-This also requires a custom TypeScript type extension for `UIMessage` to type the `data-node-status` part.
-
-### 4. Two separate API routes with different streaming primitives
-
-- `/api/chat` — per-node conversation, uses `createUIMessageStream` + `toUIMessageStreamResponse()` (supports custom data parts alongside text)
-- `/api/report` — one-shot note generation, uses plain `streamText` + `toTextStreamResponse()` (no data parts needed, simpler)
-
-The report route should NOT use `useChat` on the client. Consume it with a plain `fetch` + `ReadableStream` reader appending chunks to a `useState` string.
-
-### 5. In-memory rate limiting is demo-adequate but not production-grade
-
-A module-level counter in the route handler persists across warm invocations but resets on cold starts and does not cross instances. For a controlled demo environment with 1–3 concurrent users, this is acceptable. Apply it at session start (first request), not per-message. Document the limitation in code.
+The structural tension in this milestone is brevity vs. depth: 60-word responses and a 7-exchange ceiling are compressive constraints; a five-stage reflective model is an elaborative one. Every significant pitfall in the research flows from resolving this tension badly. The implementation must encode the depth model as a mandatory state machine, include explicit quiet-shift short-circuit logic, and limit uncertainty probing to one follow-up per topic. The test oracle is the generated note, not the conversation — per-node conversations can look fine while producing a note that fails coverage or conflates observation with assessment.
 
 ---
 
-## Table Stakes Features
+## Stack Additions
 
-The demo breaks visibly if any of these are missing:
+No new runtime packages are required. The existing stack handles everything.
 
-- **Streaming token output** — word-by-word via `useChat`, not block-on-complete
-- **Typing indicator** — three-dot animation between send and first token; absence reads as crash
-- **Auto-scroll to latest message** — viewport follows the stream; guard with `isAtBottom` check to avoid fighting the user mid-scroll
-- **Locked input during generation** — `disabled={status !== 'ready'}` on input and button; prevents double-sends
-- **iOS keyboard handling** — `100dvh` + `position: sticky` on input (never `position: fixed`); without this the input is hidden under the keyboard on iPhone
-- **44px minimum tap targets** — all node cards, send button, copy button; test on a real device, not DevTools simulation
-- **Node completion state visible** — completed nodes show a tick/done state on the timetable; the state machine is invisible otherwise
-- **Plain-text note output** — zero markdown in the generated note; asterisks in a pasted note kill the demo
-- **Copy to clipboard on iOS Safari** — must be triggered synchronously in the tap handler, not inside an async chain; awaiting before calling `writeText()` causes silent `NotAllowedError` in Safari
-- **Visual copy confirmation** — "Copied!" button state for 2–3 seconds; without it users tap multiple times
-- **Error state with retry** — every API failure must show a visible message + "Try again" button calling `reload()`; silent failures look like crashes to investors
+| Tool | Decision | Rationale |
+|------|----------|-----------|
+| `promptfoo` | `npx promptfoo@latest` — ad hoc only, never installed | ~50 MB footprint, inappropriate for demo project; use for one-off prompt evaluation during iteration |
+| Vitest | Already installed (`^4.1.5`) | Extend existing `lib/__tests__/` suite with deterministic string assertions against prompt constants |
+| `@ai-sdk/openai` | Already in `package.json` as `^3.0.63` | App uses gpt-4o, not Claude — no change needed despite CLAUDE.md listing Anthropic |
+
+**Prompt testing approach:** Add `lib/__tests__/system-prompt.test.ts` to assert required rule strings are present in each per-node prompt (stage language, "ONE question", "60 words", node-specific domain phrases). These tests are fast, free, and provide regression protection when iterating on prompt wording.
 
 ---
 
-## Top Pitfalls to Avoid
+## Feature Table Stakes
 
-These are the highest-probability failure points ordered by impact:
+These are non-negotiable. Without them the reflective model does not function.
 
-### 1. Parsing the node_complete signal from streaming chunks (not `onFinish`)
-
-Partial chunks containing `{"node_complete":t` before the full JSON arrives will throw or parse incorrectly, flipping the node done prematurely or silently dropping the signal. Only parse from `onFinish` where the full text is available. Better: use the typed data parts approach above and avoid text-parsing entirely.
-
-### 2. Using old AI SDK API patterns (v3/v4)
-
-`CoreMessage`, `convertToCoreMessages`, `StreamData`, `append`, `handleSubmit`, `isLoading`, `message.content` — all removed or renamed. One missed import breaks the entire route at runtime with a cryptic error. Run `npx @ai-sdk/codemod v6` immediately after install. Check the version selector in any documentation — the default shown is often v4 or v5.
-
-### 3. iOS Safari keyboard covers the chat input
-
-`position: fixed` on the input bar does not work in iOS Safari — the keyboard overlays it. Use `display: flex; flex-direction: column; height: 100dvh` on the page container, with the message list as `flex: 1; overflow-y: auto` and the input as `position: sticky; bottom: 0`. This is a layout-level decision; retrofitting it later breaks everything.
-
-### 4. AI asks compound questions
-
-Without an explicit constraint, Claude asks "How did the meal go, and did Marcus need assistance?" Workers answer one part; the AI re-asks the other; the conversation runs long and feels broken. Add to every node's system prompt: "Ask only one question per response. Never combine questions with 'and' or 'or'."
-
-### 5. Name hallucination in the generated note
-
-Claude will silently corrupt or drop the participant's name if it appears only in the initial session context and not in each per-request system prompt. Inject the name in a structured field in every system prompt: `Person's name: {{name}}. Always use this exact name.`
-
-### 6. Cold start latency on the first demo request
-
-Vercel Hobby functions cold-start after idle periods. The first request of the demo can take 2–4 seconds before streaming begins, which looks broken. Send a warm-up request 2–3 minutes before presenting. Keep the route bundle small — import only what the route needs at the top level.
-
-**Also watch for:**
-- SSE stream stalls on mobile networks — implement 15s client-side abort with retry
-- Anthropic API rate limits on a fresh or heavily-tested key — use a dedicated demo key, separate from the dev key
-- Route handler not returning the stream response — `return result.toUIMessageStreamResponse()` must be the final statement; assigning it to a variable and returning something else produces an empty 200
+| Feature | Why required |
+|---------|--------------|
+| Current-stage injection on every turn | LLMs do not self-manage stage progression — they conflate and skip stages without an explicit current-state anchor |
+| Exchange-number-to-stage mapping | Maps existing `exchangeNumber` to stage ranges (exchanges 1–2: what happened/noticed; 3–4: what done/what it means; 5–7: what changes) — no new state machinery needed |
+| Hedge-word probe rule (contextual, not lexical) | Thin answers ("it was fine", "seemed okay") must trigger one follow-up probe, not advancement — but only when the answer lacks a specific observable detail |
+| One-probe-per-topic limit | If a worker's second answer is still vague, accept and advance — prevents exchange budget exhaustion on a single data point |
+| `completeNode` called only when depth stages are satisfied | Prevents the model short-circuiting before the five-stage sequence is complete |
+| Observation stages (1–3) block interpretation questions | NDIS compliance requirement — interpretation-before-observation is the classic audit failure |
+| Quiet-shift short-circuit rule | If the first response signals a routine uneventful shift, permit direct jump to stage 5 in 2–3 exchanges — prevents depth model overhead on simple cases |
 
 ---
 
-## Build Order Recommendation
+## Feature Differentiators
 
-This sequence respects the dependency chain confirmed in ARCHITECTURE.md. Each step is testable before the next begins.
+Present = the demo is meaningfully better and the quality gap is visible to investors.
 
-**1. Project scaffolding + type definitions**
-Create the Next.js 15 app, install all packages, define `SessionContext` shape and the custom `UIMessage` type extension for `data-node-status`. Nothing else can be type-checked until the types exist.
-
-**2. `/api/chat` route**
-Build and test with curl/Postman before touching any UI. Confirm: streaming works, `node_complete` data part appears in `onFinish`, system prompt enforces one-question-per-turn and observation-before-interpretation model. Establish the hard 7-exchange cap here.
-
-**3. `NodeChatScreen` + `useChat` wiring**
-Wire up one node conversation end-to-end: stream renders, input locks during generation, error state shows, typing indicator works, `data-node-status` part received and interpreted correctly. Implement iOS keyboard layout (`100dvh` + sticky) at this step — changing it later is expensive.
-
-**4. `TimetableScreen` + session state machine**
-Now that `NodeChatScreen` works, build the timetable with node cards (completed/incomplete states), the phase transitions, and the handover unlock guard. Test the full `start → timetable → node-chat → timetable` loop with all 3 nodes.
-
-**5. `HandoverScreen`**
-Single text input, stores to context, advances phase. Minimal.
-
-**6. `/api/report` route**
-Build and test with curl/Postman. Confirm: note is plain text (no markdown), uses TARP or DARE structure, uses person's name correctly, streams progressively, `maxTokens: 600` produces a complete note.
-
-**7. `NoteScreen` + clipboard**
-Consume the report stream with a plain fetch reader. Implement the copy button with synchronous clipboard write (no `await` before `writeText()`). Add the "Copied!" state.
-
-**8. Rate limiting + deployment**
-Add the in-memory session counter to `/api/chat` (or a dedicated `/api/session/start`). Deploy to Vercel — verify Fluid Compute is enabled, `maxDuration = 30` is set on both routes, check function logs for cold start behaviour.
-
-**9. Pre-demo validation**
-Test on a real iPhone on cellular (not WiFi). Send a warm-up request before presenting. Use a dedicated API key. Run a full "noteworthy event" scenario and a "quiet shift" scenario and check the note quality against the TARP framework.
+| Feature | Why it impresses |
+|---------|-----------------|
+| Verbatim content anchoring in follow-ups | Reference the specific detail the worker just shared, not a generic probe — feels like genuine listening. Constraint: never begin two consecutive AI turns with "You mentioned" |
+| "Seemed" and "fine" caught and probed | Demonstrates the AI understands documentation quality — catches the highest-risk NDIS audit patterns |
+| Stage 4 questions explicitly framed as worker's professional assessment | Generates a note where "Worker's assessment:" is genuinely earned by a framed interpretive question, not retrofitted |
+| Per-node opening questions targeting setting and antecedent | Each node starts with the right contextual anchor — avoids generic "tell me about the activity" openings |
+| Defensive report prompt | If no observable precedes an interpretive claim in the transcript, omit the interpretation and flag it rather than hallucinate a behavioural anchor |
 
 ---
 
-## Open Questions
+## Architecture Decisions
 
-These were not fully resolved by research and need answers before or during planning:
+### Primary change: `lib/system-prompt.ts`
 
-1. **How does the AI recognise a "noteworthy event" to go deeper?** The depth-adaptive model requires the AI to ask more questions for significant events vs. routine care. What signals in the conversation trigger deeper questioning? This is the core prompt engineering challenge — needs experimentation, not just a spec decision.
+The refactor is internal — `buildSystemPrompt(input)` call site in `route.ts` is unchanged.
 
-2. **Exact node_complete criteria in the prompt** — "Has asked about what happened, how the person responded, and any concerns" is a starting point, but needs testing against edge cases (worker gives one-word answers; worker volunteers everything upfront in the first message).
+**Add** `NODE_INSTRUCTIONS: Record<NodeId, string>` — one domain-specific instruction block per node. Each block covers which schema fields to surface, in what order, and what signals warrant deeper follow-up. Use `{name}` placeholder, replaced with `safeName` inside `buildSystemPrompt`.
 
-3. **Report prompt input format** — The `/api/report` route receives 3 node transcripts + a handover answer. Should it pass full Q&A transcripts, extracted key facts only, or a summary-per-node? The choice affects note quality and token cost.
+**Keep** shared rules (brevity cap, one question per turn, five-stage depth model definition, uncertainty probe rules, tone) in the shared wrapper section of `buildSystemPrompt`. Never duplicate shared rules in per-node blocks. When a shared rule changes, it changes once.
 
-4. **TARP vs. DARE for the note structure** — Both are documented in FEATURES.md and both are NDIS-compliant. The report system prompt must commit to one. Decide before building the report route.
+**Remove** local `NODE_LABELS` declaration from `system-prompt.ts` and import it from `lib/types.ts` — resolves existing duplication.
 
-5. **Rate limit scope** — Should the 50-session/day counter increment on the first chat message, or on a dedicated `/api/session/start` call? A dedicated endpoint is cleaner (single increment point, clearer error handling) but adds a round-trip. Decide before building the chat route.
+### Secondary change: `lib/report-prompt.ts`
 
-6. **Demo fallback plan** — PITFALLS.md recommends a pre-recorded "canned demo" as a fallback if the live API fails. Is a recording needed, or is a graceful error state + retry sufficient for the investor context?
+**Add** `NODE_SYNTHESIS_NOTES: Record<NodeId, string>` — a short domain hint per node injected above each transcript section in the report prompt. Tells the report LLM what signals to prioritise per domain (e.g. "quantify intake where mentioned", "flag skin concerns or pain signals"). These are prompt-only — they never appear in the generated note.
+
+**Add** defensive instruction: if no observable precedes a worker's interpretive statement in the transcript, omit the interpretation and flag it with `[Worker's assessment without observable basis — omitted]`.
+
+### Opening questions: `lib/opening-questions.ts`
+
+Replace current generic templates with per-node openers targeting setting and antecedent. For Activities specifically, use neutral open framing ("How did [name] spend their time during activities?") — not presupposing a structured activity occurred. For Personal Care and Meals, antecedent framing is safe but keep it open enough that refusals are natural answers.
+
+### Files unchanged
+
+`lib/types.ts`, `app/api/chat/route.ts`, all UI components, `SystemPromptInput` type, `ReportPromptInput` type.
+
+### Build sequence
+
+1. `lib/system-prompt.ts` — add `NODE_INSTRUCTIONS`, update builder body, fix `NODE_LABELS` import
+2. `lib/report-prompt.ts` — add `NODE_SYNTHESIS_NOTES`, update transcript loop, add defensive omission rule
+3. `lib/opening-questions.ts` — replace templates with setting/antecedent openers
+4. `lib/__tests__/system-prompt.test.ts` — string assertions against per-node prompt constants
+5. Smoke test: full end-to-end run (all three nodes, same persona) — review the generated note, not just conversations
+
+---
+
+## Critical Pitfalls to Avoid
+
+### 1. Stage collapse under the brevity cap
+
+The 60-word cap combined with the 7-exchange ceiling creates implicit pressure to wrap up. Without explicit stage gating, the model compresses stages — asking handover questions before exchange 4, collapsing stages 2 and 5 into one question. The note looks fine but the clinical middle (what was noticed, what was done) is empty.
+
+**Prevention:** Map exchange ranges to stages explicitly in the prompt. State it as a hard rule, not a guideline. Inject the current stage name and what question types are permitted on each turn. Test with a "cooperative but sparse" worker who gives short factually complete answers.
+
+### 2. Hedge-word false positives consuming the exchange budget
+
+A lexical hedge-word list ("if the worker says 'seemed', probe further") fires on confident, well-evidenced answers — "he seemed happy, he was smiling and asked for more" triggers a redundant probe. Two consecutive probes on the same topic exhaust the exchange budget before the activity is covered.
+
+**Prevention:** Define uncertainty detection as contextual: a hedge only signals uncertainty when the answer lacks a specific observable detail. Give a false-positive example directly in the prompt. Enforce the one-probe-per-topic limit — if the second answer is still vague, accept and advance.
+
+### 3. Mechanical mirroring that erodes trust
+
+"You mentioned [X] — can you tell me more about [X]?" is a recognisable template by the third exchange. Workers notice it and give briefer answers in later exchanges. The technique intended to surface depth actively suppresses it.
+
+**Prevention:** Anchor in the specific content the worker shared, not their phrasing. Prohibit two consecutive AI turns beginning with "You mentioned". Include a positive example of content-anchored follow-up vs. a verbatim echo in the STYLE block.
+
+### 4. The quiet shift regression — better prompts hurting the common case
+
+The depth model adds overhead to routine shifts. A worker reporting "everything was fine" may now receive 2–3 probing questions the current prompt would not have asked — producing a longer conversation with no materially better note. The quiet shift is the majority case.
+
+**Prevention:** Encode an explicit short-circuit condition: if the first response indicates a routine uneventful activity, permit direct advancement to stage 5. Test at least three quiet shift scenarios before deploying. If they run longer than the current prompt without producing better notes, tighten the short-circuit condition.
+
+---
+
+## Open Questions That Affect Scope
+
+| Question | Impact | Recommended resolution |
+|----------|--------|----------------------|
+| How should `exchangeNumber` map to stage ranges? | Determines whether the stage proxy approach is viable or whether a `currentStage` parameter is genuinely needed | Default: exchanges 1–2 = stages 1–2, 3–4 = stages 3–4, 5–7 = stage 5. Add `currentStage` only if test conversations show the mapping breaks down in practice |
+| Should the quiet-shift short-circuit be content-detected or worker-triggered? | Determines whether logic belongs in the prompt vs. the UI | Prompt-only for v1.1 — first-response content detection is sufficient for a demo; an explicit "nothing to report" button is a v2 UI concern |
+| Does the report prompt need structural changes beyond `NODE_SYNTHESIS_NOTES` and the defensive omission rule? | Could expand scope if the existing TARP/DARE structure needs a full rewrite | Research says no — the existing prompt already handles observation/interpretation separation with "Worker's assessment:". The synthesis notes and defensive rule are additive, not replacements |
+| How many test scenarios are required before the feature branch merges? | Planning and time budget | Minimum: quiet uneventful shift, one noteworthy event, one refusal, one health concern — for each of the three nodes (12 scripted conversations). Review generated notes, not just conversations |
+| Does the five-stage model need to be visible to the worker? | UI scope creep risk | Internal only for v1.1 — the depth model is an interview technique, not a progress indicator. No UI changes required |
+
+---
+
+## Confidence Assessment
+
+| Area | Confidence | Notes |
+|------|------------|-------|
+| No new runtime packages needed | HIGH | Verified against actual `package.json` and `route.ts` |
+| Five-stage depth model requires explicit state injection | HIGH | Supported by MI chatbot research and multi-stage conversation literature |
+| Hedge-word detection must be contextual, not lexical | HIGH | Probing-based detection false positive rates well-documented (Yan et al. 2025) |
+| Verbatim mirroring failure mode | HIGH | Documented in LLM conversational AI research (LLMentalist Effect, clinical AI chatbot evaluations) |
+| Exchange-number as stage proxy — no new state machinery | MEDIUM | Logical inference from existing architecture; not directly validated against gpt-4o behaviour |
+| Quiet-shift short-circuit effectiveness | MEDIUM | Inferred from "when better prompts hurt" research; specific condition wording requires iteration |
+| Per-node instruction content (domain clinical detail) | MEDIUM | Based on NDIS standards and care documentation frameworks — not tested against real worker behaviour |
+
+**Overall: MEDIUM-HIGH.** Structural prompt patterns are well-grounded in published research. Specific wording of stage rules, probe conditions, and short-circuit triggers requires empirical iteration against gpt-4o — cannot be fully specified upfront.
+
+---
+
+## Sources
+
+- [Generation of Backward-Looking Complex Reflections for MI Chatbot — PMC11448290](https://pmc.ncbi.nlm.nih.gov/articles/PMC11448290/)
+- [Evaluating an LLM-Powered Chatbot for Cognitive Restructuring — arXiv:2501.15599](https://arxiv.org/html/2501.15599v1)
+- [When "Better" Prompts Hurt — Lam et al. 2025, arXiv:2601.22025](https://arxiv.org/html/2601.22025v1)
+- [False Sense of Security: Probing-based Detection Fails — Yan et al. 2025, arXiv:2509.03888](https://arxiv.org/html/2509.03888)
+- [Why Do Multi-Agent LLM Systems Fail — FutureAGI 2026](https://futureagi.substack.com/p/why-do-multi-agent-llm-systems-fail)
+- [NDIS Practice Standards — NDIS Quality and Safeguards Commission](https://www.ndiscommission.gov.au/rules-and-standards/ndis-practice-standards)
+- [How to Write Great NDIS Progress Notes — Brevity Care Software](https://www.brevity.com.au/blog/how-to-write-great-ndis-progress-notes-sometimes-called-care-notes-or-shift-notes/)
+- [Reflective Interviewing: A Guide to Theory and Practice — Roulston 2010](https://methods.sagepub.com/book/mono/preview/reflective-interviewing.pdf)
+- [Promptfoo on npm](https://www.npmjs.com/package/promptfoo)
+- [Vercel AI SDK — Telemetry docs](https://ai-sdk.dev/docs/ai-sdk-core/telemetry)

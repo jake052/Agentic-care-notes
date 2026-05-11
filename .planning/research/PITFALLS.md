@@ -1,272 +1,290 @@
 # Pitfalls Research
-
-**Project:** PHP Agentic Care Notes
+**Project:** PHP Agentic Care Notes — v1.1 Reflective Interviewing Redesign
 **Researched:** 2026-05-11
-**Overall confidence:** HIGH (verified against official Vercel docs, AI SDK migration guides, and multiple corroborating sources)
+**Scope:** Prompt engineering pitfalls specific to encoding a multi-stage reflective framework into short-response guided conversations for care documentation.
+**Overall confidence:** HIGH for structural pitfalls (grounded in published prompt engineering and clinical AI research); MEDIUM for care-domain specifics (extrapolated from clinical AI scribe research; disability sector-specific studies are sparse).
 
 ---
 
-## Vercel AI SDK v6 + Streaming
+## Summary
 
-### Pitfall 1: JSON Completion Signal Gets Swallowed by the Stream
+The v1.1 redesign introduces four interlocking prompt changes: per-node system prompts, a five-stage depth model, uncertainty signal detection, and context-aware follow-up using the worker's own words. Each change independently introduces a failure mode. Combined, they interact in ways the original single-prompt design avoided.
 
-**Risk:** The app signals node completion by embedding JSON in the LLM's text response alongside conversational text. If you use `streamText` with `useChat` and the JSON appears mid-stream, the client receives raw text chunks with no type information — the JSON is just string content. If you then try to parse every incoming chunk looking for a JSON blob, you will fire false positives on partial chunks (e.g. the fragment `{"done":t` before the stream finishes), triggering premature node completion.
+The core tension is this: a reflective depth model is a sequential, elaborative process. Short responses under 60 words are a compressive, terminative constraint. These are structurally opposed. Every pitfall in this section flows from that opposition or from the downstream effects of resolving it badly.
 
-**Warning signs:** Node flips to "done" state mid-stream while the AI is still typing. Or the node never completes because the JSON parse was attempted on a partial chunk and threw, silently eating the completion event.
-
-**Prevention:** Parse the JSON signal only from `onFinish` (the complete message), not from streaming chunks. Accumulate the full `content` string in `onFinish`, then extract JSON from it with a regex or a try/catch `JSON.parse`. Never parse chunks in-flight for structured signals. Alternatively, use AI SDK's `experimental_output` / tool-calling to emit the completion signal as a structured side-channel rather than embedded in text — this separates the signal from the prose cleanly.
-
-**Which phase:** Phase 1 (node conversation implementation). This is the highest-risk architectural decision in the project.
+The most dangerous pitfall is not a crash — it is silent quality degradation: conversations that look fine but produce notes missing critical observations, or notes that mix observation and assessment language without marking the difference. In a demo this is invisible. In production it's a clinical risk.
 
 ---
 
-### Pitfall 2: `CoreMessage` / `convertToCoreMessages` Removed in v6
+## Brevity vs. Reflective Depth Tension
 
-**Risk:** AI SDK v6 removed the `CoreMessage` type and `convertToCoreMessages()` function. Code copied from any pre-v6 tutorial, blog post, or Stack Overflow answer will import these and fail at runtime with a cryptic "is not a function" error. The replacements are `ModelMessage` and `convertToModelMessages()`, and the latter is now async (requires `await`).
+### Pitfall 1: Stage Collapse — The Model Skips Stages to Fit the Word Limit
 
-**Warning signs:** Build passes but the API route throws at runtime. The error mentions `convertToCoreMessages` or `CoreMessage` not being exported from `ai`.
+**What goes wrong:** The five-stage depth model (what happened → what was noticed → what was done → what it means → what changes) is sequential. Each stage needs at least one exchange to establish before the next stage opens. Under a 60-word response cap with a 7-exchange hard ceiling, Claude will compress: if the worker provides a complete first-stage answer, Claude will attempt to advance two stages in a single question to avoid "wasting" exchanges. The result is questions like "Did you notice anything about how Marcus was feeling, and is there anything the next shift should know?" — which collapses stages 2 and 5 into a single turn. The conversation feels efficient but the note ends up shallow on the middle stages (noticing, doing) where clinical value is highest.
 
-**Prevention:** Use the official v6 migration codemod (`npx @ai-sdk/codemod v6`) immediately after installing. Pin the exact SDK version in `package.json` (e.g. `"ai": "6.x.x"`) so a minor version bump doesn't re-introduce drift. When reading any AI SDK documentation, check the version selector — the default shown may be v4 or v5.
+**Why it happens:** LLMs optimise for conversational coherence and task completion. A 60-word cap combined with a hard exchange limit creates implicit pressure to "wrap up". Without explicit stage gating, the model treats the depth framework as advisory, not mandatory.
 
-**Which phase:** Phase 1 setup. Run the codemod once after initial install, before writing any business logic.
+**Consequences:** Notes lack the "what was noticed" and "what was done" layers. The generated note reads like a summary of what happened and what the next shift should know — exactly what a worker would write unaided. The core value proposition is lost.
 
----
+**Warning signs:** In test conversations, the AI asks handover-oriented questions ("anything the next shift needs to know?") before exchange 4. Notes contain primarily factual narrative and closing flags with sparse behavioural observation.
 
-### Pitfall 3: `streamObject` Deprecated — `streamText` + `output` Is the New Pattern
+**Prevention:**
+- Name each stage explicitly in the system prompt and forbid advancement before a threshold is met: "Do not ask a stage-4 or stage-5 question until you have received at least one specific observable detail for stage 2."
+- Use exchange number as a stage proxy: stages 1-2 belong to exchanges 1-3; stages 3-4 belong to exchanges 4-5; stage 5 belongs to exchanges 6-7. State this mapping explicitly.
+- Test with the "cooperative but sparse" worker: a worker who gives short, factually complete answers but no depth. This is the failure case — the AI must probe deeper, not advance.
 
-**Risk:** In v6, `streamObject` is deprecated in favour of `streamText` with an `output` config. Using `streamObject` still works temporarily but triggers deprecation warnings and the API will differ from docs. More importantly, `partialObjectStream` is replaced by `partialOutputStream` — code using the old property name silently returns `undefined`, not an error.
+**Which phase:** v1.1 prompt redesign. Must be tested before deployment using scripted test conversations, not just exploratory prompting.
 
-**Warning signs:** Structured output stream yields nothing despite the request completing without error.
-
-**Prevention:** Use `streamText` with `output: schema` configuration from the start. Do not scaffold from v4/v5 examples that use `streamObject`.
-
-**Which phase:** Phase 1. Only relevant if using structured output via SDK primitives rather than the embedded-JSON approach.
-
----
-
-### Pitfall 4: Entire Message History Sent on Every Request
-
-**Risk:** `useChat` sends the full `messages` array to the API route on every new message. With the depth-adaptive model (up to 7 exchanges per node, 3 nodes, plus handover), a late-session note generation request could send 20+ messages. The Vercel free tier has a **4.5 MB request body limit**. With LLM responses capped at 60 words each, this won't hit the size limit, but it does inflate token costs and latency. The bigger risk: the system prompt is re-sent each time, and if the system prompt includes the full context of all previous nodes, it grows with each node completion.
-
-**Warning signs:** Latency increases noticeably between node 1 and node 3. Generation costs track higher than expected per session.
-
-**Prevention:** Each node's API route should only receive that node's messages plus a compact system prompt. Completed node transcripts sent to the note-generation step should be passed as a separate `context` parameter, not stuffed into the `messages` array. Keep system prompts under 500 tokens.
-
-**Which phase:** Phase 1 architecture. Decide the per-node vs. global message strategy before building the first node.
+**Confidence:** HIGH — this is a documented failure mode of structured multi-stage prompts under token/length constraints. The "invisible trade-offs" finding from Lam et al. (2025) confirms that prompt changes improving one dimension routinely degrade others.
 
 ---
 
-### Pitfall 5: Errors Are Swallowed — The Stream Just Stops
+### Pitfall 2: The 60-Word Cap Produces Telegraphic Questions That Feel Interrogative
 
-**Risk:** When the Anthropic API returns an error (429 rate limit, 529 overloaded, network drop), the AI SDK encodes the error as a stream data part. If `useChat`'s `onError` handler is not configured, the UI shows nothing — the loading indicator disappears, the input re-enables, and the user has no idea what happened. During a live demo this looks like the app froze.
+**What goes wrong:** Under 60 words with a single-question rule, Claude must be both warm and specific in very little space. Without explicit tone guidance tied to the brevity constraint, the model defaults to efficiency: short declarative questions ("What did Marcus eat?", "Any concerns?"). These feel more like a form than a conversation. For workers already filling out documentation they resent, this tone actively undermines engagement.
 
-**Warning signs:** The AI "stops typing" with no user feedback. The browser console shows the error but the UI is silent.
+**Why it happens:** Brevity without tone instruction produces neutral-to-formal register. The existing system prompt has a STYLE block ("Warm, plain-spoken"), but reflective depth questions are inherently more probing than the original conversational questions — without counter-pressure, depth and warmth pull in opposite directions.
 
-**Prevention:** Always configure `onError` in `useChat`. For demo context, show a simple inline error message with a retry button (the `reload` function from `useChat`). Keep the error UI prominent enough to be visible to an investor watching the phone screen.
+**Consequences:** Workers give minimum answers. Sparse answers trigger more follow-up questions. More questions feel more like work. Drop-off risk increases.
 
-**Which phase:** Phase 1 (implement alongside the first working node, not as a later polish step).
+**Warning signs:** Questions feel like a checklist. "Yes/no" answers appear frequently in test conversations.
 
----
+**Prevention:**
+- Include a positive example of a warm, specific, brief question in the STYLE section: "Good: 'That sounds like a lot to manage — did Marcus need any extra support during it?' Not good: 'Did Marcus need assistance?'"
+- Add an explicit instruction: "Even at 60 words, questions should feel collaborative, not interrogative. Lead with acknowledgement before probing."
 
-## Mobile Chat UI
+**Which phase:** v1.1 prompt redesign. Low implementation cost — add to STYLE block.
 
-### Pitfall 6: iOS Safari Virtual Keyboard Covers the Input
-
-**Risk:** `position: fixed` on the chat input bar does not behave correctly in iOS Safari when the virtual keyboard appears. Safari does not resize the viewport to account for the keyboard — the keyboard overlays the page. Fixed-positioned elements can scroll off-screen when an input is focused. This is the most commonly reported mobile chat UI bug and it will be immediately visible during any demo on an iPhone.
-
-**Warning signs:** Tapping the input causes the message history to scroll but the input itself is obscured by the keyboard. The user cannot see what they are typing.
-
-**Prevention:** Use `position: sticky` at the bottom of a flex column, not `position: fixed`. Structure the layout as: `<main style="display:flex; flex-direction:column; height:100dvh">` → scrollable message area (`flex: 1; overflow-y: auto`) → sticky input. Use `100dvh` (dynamic viewport height) not `100vh` — `100vh` does not account for the iOS browser chrome and produces a white gap at the bottom. Listen to `visualViewport resize` events and adjust the container height dynamically if sticky alone is insufficient.
-
-**Which phase:** Phase 1. This is a layout-level decision. Retrofitting it breaks the entire scroll architecture.
+**Confidence:** MEDIUM — grounded in reflective interviewing theory (Roulston 2010) and clinical AI note research showing worker/clinician satisfaction drops when AI feels like form-completion.
 
 ---
 
-### Pitfall 7: Auto-Scroll Fights the User Mid-Stream
+## Uncertainty Detection Pitfalls
 
-**Risk:** Naively scrolling to the bottom on every chunk renders the message list unusable if the user tries to scroll up while the AI is still responding. The `useEffect` fires dozens of times per second during streaming, forcing the scroll position back down each time.
+### Pitfall 3: Hedge Word Detection Produces False Positives on Competent Answers
 
-**Warning signs:** User cannot scroll up during streaming. Scroll position "snaps" back to bottom on every chunk.
+**What goes wrong:** Workers use hedge words ("I think", "seemed like", "probably") as a normal part of professional speech, not as signals of uncertainty. A worker saying "Marcus seemed to enjoy lunch — he ate everything and asked for more" is expressing a confident, well-evidenced assessment. If the system treats "seemed" as an uncertainty signal and probes further ("What made you think he was enjoying it?"), the worker experiences the question as either insulting (they just explained it) or confusing (what more do they want?).
 
-**Prevention:** Track whether the user has manually scrolled up. Only auto-scroll when the user is already at the bottom (or within ~50px of it). On new outgoing messages (user sends), always scroll to bottom. On incoming stream chunks, only scroll if `isAtBottom` is true. Implement with a `useRef` on the scroll container and a scroll event listener.
+**Why it happens:** Hedge words are a surface-level proxy for uncertainty. They correlate with uncertainty in academic writing but not in care worker speech, where hedging is professional convention. An instruction like "if the worker uses words like 'seemed', 'might', 'I think' — ask a follow-up probe" will fire on confident answers routinely.
 
-**Which phase:** Phase 1. Simple to implement correctly from the start; painful to fix after the rest of the UI is built.
+**Consequences:** Over-probing. Workers give identical answers. AI asks the same question again. The exchange limit is consumed by redundant probing. Final exchange cap is hit earlier, cutting off genuine depth questions.
 
----
+**Warning signs:** In test conversations, the AI asks "what made you think that?" immediately after a well-evidenced answer containing "seemed". The same question appears twice in the same conversation.
 
-### Pitfall 8: 44px Tap Target Failures on Small Phones
+**Prevention:**
+- Specify uncertainty signal detection as contextual, not lexical: "A hedge word only signals uncertainty if the worker's answer lacks a specific observable detail. 'He seemed happy — he was smiling and asked for more' is NOT uncertain. 'He seemed happy' with nothing else IS uncertain."
+- Give the model explicit examples of false positive triggers: "Do not probe on 'seemed' if the worker has already provided a behavioural anchor for the claim."
+- Avoid listing specific hedge words in the system prompt. A list invites mechanical matching. Describe the pattern instead: "A genuinely uncertain answer is one where the worker expresses a conclusion without describing what they observed that led to it."
 
-**Risk:** The activity nodes (Personal Care, Meals, Activities) and any inline UI controls need 44px minimum tap targets per Apple HIG / WCAG 2.5.5. On a 375px-wide phone with three nodes displayed, it is easy to make cards too small to tap reliably, especially for workers in gloves or under stress.
+**Which phase:** v1.1 prompt redesign. This pitfall directly shapes the uncertainty detection instruction in system-prompt.ts.
 
-**Warning signs:** During testing on a real device, you miss the tap target on the first attempt regularly.
-
-**Prevention:** Set `min-height: 44px; min-width: 44px` on all interactive elements. Prefer full-width tap areas. Test on an actual phone, not just browser DevTools device simulation.
-
-**Which phase:** Phase 1 (non-negotiable for mobile-first).
-
----
-
-## LLM Prompt Engineering
-
-### Pitfall 9: AI Asks Multiple Questions Per Turn
-
-**Risk:** Without explicit instruction, Claude will ask compound questions ("How did the meal go, and did Marcus have any difficulty eating or need assistance?"). The worker must answer both parts or the conversation becomes incoherent. Compound questions also increase response length, which conflicts with the 60-word cap and the observation-before-interpretation model.
-
-**Warning signs:** Pilot users answer only one part of a compound question; the AI then asks the second part again, making the exchange feel repetitive and longer than expected.
-
-**Prevention:** Add an explicit rule to the system prompt: "Ask only one question per response. Never combine questions with 'and' or 'or'." Test this with adversarial prompts where the preceding user answer is vague (AI is most likely to ask compound questions when it needs more information).
-
-**Which phase:** Phase 1 (prompt definition). Re-test every time the system prompt changes.
+**Confidence:** HIGH — the false positive problem with lexical probe triggers is well-established in LLM uncertainty research (probing-based detection shows 40-80% false positive rates in open-world settings, per Yan et al. 2025).
 
 ---
 
-### Pitfall 10: Unreliable Completion Signalling
+### Pitfall 4: Over-Probing Consumes the Exchange Budget Before the Note Has Enough Material
 
-**Risk:** The AI must signal node completion via JSON embedded in its response. Two failure modes: (a) the AI includes the JSON on exchanges 2 or 3 because the conversation feels "done enough", cutting the depth-adaptive model short on noteworthy events; (b) the AI never includes the JSON because it keeps finding more to ask, ignoring the 7-exchange hard cap.
+**What goes wrong:** If uncertainty probing fires on exchanges 2 and 3, and the node depth model runs to 7 exchanges, the worker may spend 4 exchanges on a single observed moment (what happened, clarification, another clarification, what it means) — leaving only 3 exchanges to cover the rest of the activity. The note has deep detail on one moment and nothing on the others.
 
-**Warning signs:** Nodes complete after one or two questions regardless of shift type. Or nodes never complete without hitting the hard cap, always requiring the client-side force-quit.
+**Why it happens:** Uncertainty probing and depth progression are independent axes in the prompt. Without coordinating them — "if you have probed the same detail twice, advance regardless of whether the answer improved" — the model will probe indefinitely because it is still uncertain.
 
-**Prevention:** In the system prompt, define completion criteria explicitly (e.g. "include the completion signal ONLY when you have at least one specific observation for each of: what happened, how the person responded, any concerns or positives worth noting"). Use the hard 7-exchange cap as a client-enforced safety net, not the primary completion mechanism. Test with both a quiet shift scenario and a noteworthy event scenario.
+**Consequences:** Unbalanced notes: one over-documented moment and sparse coverage of the rest of the activity. The report prompt then generates a note that looks disproportionate.
 
-**Which phase:** Phase 1 (prompt), but treat the client-side cap as Phase 1 infrastructure to implement immediately.
+**Warning signs:** In a 7-exchange test conversation, more than two consecutive AI questions focus on the same topic.
 
----
+**Prevention:**
+- Add a "probe limit" rule: "Never probe the same topic more than once. If the worker's second answer is still vague, accept it and advance."
+- State this as a priority ordering: depth progression > uncertainty resolution. The conversation must cover the activity, not perfect any single data point.
 
-### Pitfall 11: AI Invents or Misremembers the Person's Name
+**Which phase:** v1.1 prompt redesign.
 
-**Risk:** If the person's name ("Marcus") is provided once in the initial session setup and then referenced in multiple node conversations, the AI may corrupt the name (e.g. "Marcus" becomes "Mark" or "Martin") or drop it entirely and use "the client" or "the person". This looks unprofessional during an investor demo and undermines the core thesis that AI-guided notes are high quality.
-
-**Warning signs:** Generated note uses a different name variant than entered. AI uses generic pronouns instead of the provided name mid-conversation.
-
-**Prevention:** Include the name in every node's system prompt, not just the session-level context. Repeat it in a structured field: `Person's name: {{name}}. Always use this exact name in responses and in the completion JSON.` Do not rely on the AI to "remember" the name from the message history — inject it in the system prompt for every request.
-
-**Which phase:** Phase 1 (system prompt design).
+**Confidence:** HIGH — exchange budget exhaustion through repeated probing is a structural consequence of combining probe-on-uncertainty with a hard exchange cap.
 
 ---
 
-### Pitfall 12: AI Interprets Instead of Observing
+## Context-Aware Follow-Up Pitfalls
 
-**Risk:** The app's value proposition is the observation-before-interpretation model. Without strong prompt constraints, Claude will collapse observations and interpretations into single statements ("Marcus seemed happy at lunch" instead of "Marcus ate all of his lunch and smiled when offered dessert — worker noted this as a positive mood indicator"). During a demo, this looks like standard AI output rather than superior documentation.
+### Pitfall 5: Verbatim Mirroring Becomes Mechanical and Erodes Trust
 
-**Warning signs:** Generated notes contain words like "seemed", "appeared", "was happy/sad/tired" without behavioural anchors. Investor asks "how is this different from what I'd get from ChatGPT?"
+**What goes wrong:** "Use the worker's exact words in follow-up questions" is a well-intentioned instruction that becomes uncanny when applied literally. If the worker says "He was a bit off today", and the AI responds "You mentioned Marcus was a bit off today — can you tell me more about that?", the echo reads as a technique, not a conversation. Workers notice it. After two or three exchanges it feels like the app is playing back their own words rather than understanding them. This erodes trust and reduces the depth of subsequent answers.
 
-**Prevention:** Define the questioning model in the system prompt with examples. Include a negative example ("Do NOT write: 'Marcus seemed tired.' DO write: 'Marcus declined the afternoon activity and sat quietly — worker noted he may have been fatigued.'"). Generate a few test notes before the demo and check for interpretation-only language.
+**Why it happens:** Verbatim mirroring is a therapeutic technique designed for trained humans who wrap the echo in natural prosody and appropriate silence. In text, without those cues, the structure is too visible. LLMs implementing it mechanically produce a predictable template: "You mentioned X — can you tell me more about X?" that becomes a recognisable (and annoying) pattern within a single node conversation.
 
-**Which phase:** Phase 1 (prompt), with a pre-demo validation checklist.
+**Consequences:** Workers give briefer answers in later exchanges. The technique intended to surface depth actively suppresses it.
 
----
+**Warning signs:** In test conversations, every AI follow-up begins with "You mentioned..." The same phrase template appears more than once per node.
 
-## Demo Reliability
+**Prevention:**
+- Reframe the instruction from "use the worker's exact words" to "anchor your question in the specific detail the worker just shared — not in a generic follow-up." The distinction is: reference the content, not the phrasing.
+- Examples: "Good: 'That's a noticeable change from his usual — what do you think was behind it?' Not good: 'You mentioned he was a bit off — can you tell me more about being a bit off?'"
+- Add a constraint: "Never begin two consecutive responses with 'You mentioned'."
 
-### Pitfall 13: Anthropic API Rate Limits Hit During Demo
+**Which phase:** v1.1 prompt redesign. Applies to opening-questions.ts and the follow-up instruction in system-prompt.ts.
 
-**Risk:** Anthropic enforces rate limits per API key (tokens-per-minute and requests-per-minute). On a new or low-usage API key, limits are lower. If the demo is preceded by heavy testing on the same key, the key may be throttled. A 429 response during the demo shows an error state to investors.
-
-**Warning signs:** 429 errors appearing in testing in the hour before the demo. Responses taking noticeably longer as limits approach.
-
-**Prevention:** Use a dedicated API key for the demo, separate from any development/testing key. Check Anthropic Console for current usage against limits before the demo. Have a pre-warmed "canned demo" recording ready as a fallback if live API fails. Implement the in-memory 50-session/day rate limit as a secondary guard to prevent accidental exhaustion during demo setup.
-
-**Which phase:** Pre-demo operational checklist. Implement the error state (Pitfall 5) early so investors see a graceful message, not a crash.
+**Confidence:** HIGH — the mechanical mirroring problem is documented in LLM conversational AI research. The "LLMentalist Effect" describes how visible templating erodes the illusion of engagement (Perrigo 2023). Clinical AI chatbot evaluations cite "excessive use of the same technique" as a top complaint from mental health professionals (arXiv:2501.15599).
 
 ---
 
-### Pitfall 14: SSE Stream Silently Stalls on Mobile Networks
+### Pitfall 6: Setting and Antecedent Opening Questions Presuppose Context the Worker May Not Have
 
-**Risk:** On 3G/4G, SSE connections can silently drop mid-stream. The Claude API does not send heartbeats during generation. The Anthropic SDK has a known issue (confirmed in open GitHub issues) where a stalled stream hangs indefinitely — the client never receives an error event, the loading spinner just runs forever.
+**What goes wrong:** The redesigned opening questions target "setting and antecedent" (Layer 1): where did this happen, what led up to it. This is sound for Personal Care and Meals (workers always know the setting). For Activities, the framing may presuppose that a structured activity occurred, when many shifts involve unstructured time, a refusal, or an unplanned event. An opening question like "What was Marcus working on in activities today?" is confusing if the shift involved nothing planned — it forces the worker to negate the premise before they can answer, adding friction at the worst moment (first question).
 
-**Warning signs:** During testing on mobile (not WiFi), occasional "infinite loading" states. The issue is intermittent and may not appear on office WiFi but surfaces on cellular.
+**Why it happens:** Opening questions optimised for a prototypical shift fail on atypical shifts. Disability support shifts have high variability: refusals, community outings, health events, days where the person slept most of the shift.
 
-**Prevention:** Implement a client-side stream timeout: if no new chunk arrives within 15 seconds, abort the stream and show a retry option. In `useChat`, use the `onError` handler and set an `AbortController` timeout. For the demo, use WiFi rather than cellular whenever possible — brief the demo runner on this.
+**Consequences:** First exchange is spent on premise correction ("Actually, there weren't any activities — Marcus refused to engage"). This is wasted exchange capacity and sets a friction-first tone.
 
-**Which phase:** Phase 1 (implement alongside the first working node). This is especially important given workers are on 3G/4G in the field.
+**Warning signs:** In test scenarios with atypical shifts, the first worker response is a negation or correction of the opening question's premise.
 
----
+**Prevention:**
+- For Activities specifically, use a neutral open framing: "How did Marcus spend his time during activities?" rather than any presupposing frame.
+- For Personal Care and Meals, antecedent framing is safe (these activities reliably occur) but keep it open enough that refusals or partial engagement are natural answers: "How did personal care go?" not "What did Marcus need help with during personal care?"
+- Test opening questions with refusal and non-event scenarios, not just completed-activity scenarios.
 
-### Pitfall 15: Cold Start Adds Visible Latency on First Request
+**Which phase:** v1.1 opening-questions.ts redesign.
 
-**Risk:** The Vercel Hobby tier functions cold-start when not recently invoked. With Fluid Compute enabled (the current default), this is improved — Vercel reports 99.37% zero-cold-start coverage. However, if the function hasn't been called for some time, the first request of the demo may take 2-4 seconds before streaming begins, which looks broken to an observer expecting instant response.
-
-**Warning signs:** First message in a fresh demo takes noticeably longer than subsequent messages.
-
-**Prevention:** Make a "warm-up" request to the API route before the demo starts (e.g. a dummy message 2-3 minutes before presenting). Ensure Fluid Compute is enabled in the Vercel project settings. Keep the API route's dependency bundle small — startup time correlates with bundle size. Do not import large libraries at the route level that are only needed conditionally.
-
-**Which phase:** Pre-demo operational checklist. Bundle size is a Phase 1 concern.
+**Confidence:** MEDIUM — grounded in reflective interviewing theory on non-presupposing question design (Roulston 2010) and clinical AI research showing AI tools fail with atypical presentations while performing well on routine visits.
 
 ---
 
-### Pitfall 16: No Error Recovery State for Investors
+## Production Prompt Regression Risks
 
-**Risk:** If any error occurs during the demo (network, timeout, rate limit), and the only UI feedback is a browser console log or a silent stop, the presenter must either refresh (losing all session state) or awkwardly explain the failure. Either outcome damages credibility.
+### Pitfall 7: The New Prompt Degrades Quiet Shift Conversations While Improving Complex Ones
 
-**Warning signs:** Error states were never designed or tested.
+**What goes wrong:** The existing system prompt handles both quiet shifts (2-3 exchanges) and complex shifts (up to 7 exchanges) with one mechanism: depth adaptation. The five-stage framework adds structure that benefits complex shifts enormously but adds overhead to quiet shifts. A worker reporting "everything was fine, Marcus ate his lunch, no issues" may now receive 2-3 probing questions about stages 2-4 ("what did you notice about how he ate?", "what did you do to support him?") when the previous prompt would have wrapped up in 1-2 exchanges. The note quality improves for complex events; quiet shift conversations get longer without producing materially better notes.
 
-**Prevention:** Every error path must show a visible, dismissible error message with a "Try again" button that calls `reload()`. The message should be friendly and brief ("Something went wrong — tap to retry"). Test the error state deliberately before the demo by temporarily using an invalid API key. Never let the error state be invisible.
+**Why it happens:** A structured depth model optimises for completeness. Quiet shifts have little to be complete about. The framework doesn't know when to stop probing.
 
-**Which phase:** Phase 1 (implement alongside the first API call).
+**Consequences:** Worker time-on-task increases for routine shifts. This is the most common shift type. The core value proposition ("a few minutes of natural conversation") is undermined for the majority of use cases.
 
----
+**Warning signs:** Quiet shift test scenarios run 4-5 exchanges on the new prompt versus 2-3 on the old one, with no materially different note output.
 
-## Vercel Free Tier Constraints
+**Prevention:**
+- Add explicit "quiet shift short-circuit" rules: "If the worker's first response indicates a routine, uneventful activity (all food eaten, no incidents, no refusals, positive mood), you may proceed to stage 5 directly and complete in 2-3 exchanges."
+- Test the new prompts on at least three quiet shift scenarios before deployment. If they produce longer conversations without better notes, tighten the short-circuit condition.
 
-### Pitfall 17: Function Timeout Misunderstanding
+**Which phase:** v1.1 — the quiet shift regression is the most likely invisible failure in this redesign. Must be part of the pre-merge test matrix.
 
-**Risk:** Vercel Hobby tier with Fluid Compute enabled supports up to **300 seconds** (5 minutes) maximum duration — this is not a risk for this app since Claude responses are short and under 60 words. However, without Fluid Compute, older documentation cites a 10-second timeout. If a developer references outdated docs, they may waste time adding timeout workarounds that are no longer necessary, or conversely assume 300s and not enable Fluid Compute, running on the old 10s default.
-
-**Warning signs:** 504 errors on first deployment. Function timeout errors that don't appear in local development.
-
-**Prevention:** Verify Fluid Compute is enabled in the Vercel dashboard for the project. Check the Vercel Functions Limitations page (updated February 2026) for current limits. The 4.5 MB request body limit is the more realistic constraint — ensure the message history + system prompt stays well under this.
-
-**Which phase:** Deployment phase (final phase). Verify during initial Vercel project setup.
+**Confidence:** HIGH — the "when better prompts hurt" research (Lam et al. 2025) confirms that structured prompts improving complex cases routinely degrade simple cases. This is the exact trade-off pattern described.
 
 ---
 
-### Pitfall 18: In-Memory Rate Limit Resets on Every Cold Start
+### Pitfall 8: Per-Node Prompt Changes Cannot Be Tested Against Each Other in Isolation
 
-**Risk:** The 50-session/day in-memory counter (required by spec) will reset every time a new function instance spins up. On the free tier, with serverless (not persistent) function instances, this could reset multiple times per day if the function goes cold between requests. The rate limit provides no real protection.
+**What goes wrong:** Because the final generated note synthesises transcripts from all three nodes, a regression in any single node's prompt is only fully visible in the generated note, not in that node's conversation alone. A change to the Personal Care prompt that causes stage collapse (Pitfall 1) may not be obvious in the Personal Care conversation — the questions look fine. But the note synthesiser receives a shallow Personal Care transcript and produces a note where Personal Care is a thin paragraph compared to Meals and Activities.
 
-**Warning signs:** More than 50 sessions occur in testing without hitting the limit.
+**Why it happens:** Each node is tested individually. The integration failure (unbalanced transcripts → unbalanced note) only surfaces when all nodes are run in sequence with the same test persona.
 
-**Prevention:** Accept this limitation explicitly — the in-memory counter is demo-adequate (controlled environment, single demo session) but not production-grade. Document this in code comments. If the demo requires the counter to persist, use a Vercel KV store (free tier available) or just reset expectations about what the limit guarantees.
+**Consequences:** Pre-deployment testing passes at the node level but fails at the note level. The regression is invisible until a full end-to-end test is run.
 
-**Which phase:** Phase 1 (implement the counter, document the limitation immediately).
+**Warning signs:** Individual node conversations look correct in isolation but the generated note is unbalanced in length or detail across sections.
 
----
+**Prevention:**
+- Always test prompt changes with a full end-to-end run: all three nodes, same persona, same scenario. Do not stop at per-node conversation review.
+- Maintain a "golden conversation" for each node — a scripted worker input sequence that should reliably produce a transcript with all five depth stages represented. Run these before any prompt change merges.
+- The note output is the ground truth, not the conversation. Review notes, not just exchanges.
 
-## Next.js 15 App Router
+**Which phase:** v1.1 — applies to all three per-node prompt files and the report prompt.
 
-### Pitfall 19: Caching Defaults Changed — Fetch Requests Are No Longer Cached
-
-**Risk:** Next.js 15 changed the default caching behaviour: `fetch()` requests, GET Route Handlers, and client navigations are **no longer cached by default**. Code copied from Next.js 13/14 tutorials that relies on implicit caching will behave differently. For this app (no database, no static data fetching), this is mostly a non-issue — but if anyone adds a GET route expecting it to be cached at the edge, it won't be.
-
-**Warning signs:** Unexpected re-fetching of data that should be static. Confusion when Next.js 14 examples don't behave as documented.
-
-**Prevention:** Be explicit about caching intent. For the AI streaming route (POST), caching is irrelevant. For any GET routes added later, use `export const dynamic = 'force-static'` or `cache: 'force-cache'` explicitly if caching is desired.
-
-**Which phase:** Phase 1. Low risk for this app's current scope.
+**Confidence:** HIGH — the multi-agent inconsistency literature confirms that per-component testing misses integration failures, particularly when downstream synthesis depends on heterogeneous upstream outputs.
 
 ---
 
-### Pitfall 20: `params` and `searchParams` Are Now Promises
+### Pitfall 9: The Report Prompt Inherits Observation/Assessment Confusion from Node Transcripts
 
-**Risk:** In Next.js 15, `params` and `searchParams` in page and layout components are Promises, not plain objects. Code like `const { id } = params` will return `undefined`. The error message is not always obvious.
+**What goes wrong:** The redesigned report prompt separates observations from assessments (schema's `is_interpretation` field) and prefixes worker assessments with "Worker's assessment:". This depends entirely on the node conversations having already separated them. If the node prompts allow the AI to ask interpretation-before-observation questions (stage 4 before stage 2), the transcript will contain worker statements like "I think he was anxious" without a preceding observable anchor. The report synthesiser then has no observable to attach to — it either invents one (hallucination) or elevates the interpretation to a bare assertion in the note.
 
-**Warning signs:** Dynamic route segments return `undefined`. TypeScript doesn't catch it if types are loosely defined.
+**Why it happens:** The observation/assessment separation in the report prompt assumes the input transcripts are clean. They will not be clean if the depth model was skipped or collapsed during the conversation phase.
 
-**Prevention:** Always `await params` and `await searchParams` in server components. Use TypeScript strictly — the correct type is `Promise<{ id: string }>`.
+**Consequences:** Notes contain clinical interpretations ("Marcus appeared anxious") as bare facts, not marked as worker assessments. This is exactly the failure mode the design is trying to prevent (Pitfall 12 in the original PITFALLS.md).
 
-**Which phase:** Phase 1. Only relevant if dynamic routes are used (e.g. `/sessions/[id]`). This app likely won't need dynamic routes in the demo scope.
+**Warning signs:** Generated notes contain interpretation-first sentences without behavioural anchors, even when the report prompt explicitly requires "Worker's assessment:" prefixing.
+
+**Prevention:**
+- The report prompt should be defensively written: "If no observable detail precedes a worker's interpretive statement in the transcript, do not include the interpretation in the note. Flag it as: [Worker's assessment without observable basis — omitted]."
+- This makes the failure visible rather than silently hallucinating supporting evidence.
+- Observation/assessment separation quality in the note is a direct measure of the node prompt quality. Use it as a feedback signal when testing node prompts.
+
+**Which phase:** v1.1 report-prompt.ts redesign. The defensive note applies to the synthesiser; the root fix belongs to the node prompts.
+
+**Confidence:** HIGH — the observation/interpretation conflation is documented in both the existing codebase (Pitfall 12) and clinical AI research, where AI notes "capture actions but omit the why" or inversely state conclusions without grounding them in observed behaviour.
 
 ---
 
-### Pitfall 21: Route Handler Streaming Must Return a Proper `Response`
+## Per-Node Divergence Risks
 
-**Risk:** The AI SDK's `toDataStreamResponse()` must be returned from the Route Handler, not just called. A common mistake is calling it and assigning the result to a variable but returning `NextResponse.json(...)` instead, or returning the stream inside a try/catch that swallows it. The client receives a non-streaming response with empty content.
+### Pitfall 10: Per-Node Prompts Develop Inconsistent Depth Calibration Over Time
 
-**Warning signs:** `useChat` receives an immediate empty response rather than a stream. Browser Network tab shows the request completing instantly with a 200 but no streaming chunks.
+**What goes wrong:** The three node prompts start at the same depth model specification. Over time, one gets tuned more aggressively than the others — perhaps Personal Care conversations test poorly and get extra probe instructions added, while Meals and Activities are left as-is. The result is that Personal Care conversations become more thorough but longer, while Meals conversations are faster but shallower. The generated note is visibly unbalanced. More insidiously, if this divergence is not tracked, future prompt revisions will start from inconsistent baselines.
 
-**Prevention:** The Route Handler must `return result.toDataStreamResponse()` as its final statement. Wrap the entire handler body in a try/catch that catches errors before the stream starts, but ensure the success path always returns the data stream response directly.
+**Why it happens:** Per-node prompts are changed independently in response to node-specific test feedback. Without a shared specification file that all three prompts implement, divergence is structurally inevitable.
 
-**Which phase:** Phase 1 (first API route implementation).
+**Consequences:** Unbalanced notes. The worker's experience differs across nodes (one feels more interrogative than the others). Investors or users notice the inconsistency.
+
+**Prevention:**
+- Maintain a single source of truth for shared prompt rules (brevity cap, one question per turn, depth model stages, uncertainty probe rules) as a separate constant that each per-node prompt imports or includes. Never duplicate shared rules across files.
+- When any shared rule changes, update the single source — not each file individually.
+- In this codebase, this means the five-stage depth model and the uncertainty probe logic belong in a shared section of system-prompt.ts (the existing `buildSystemPrompt` function), with only node-specific content (which schema fields each node targets, node-specific antecedent framing) in per-node configuration.
+
+**Which phase:** v1.1 architecture. The shared-rules-single-source structure should be established before writing any per-node prompts.
+
+**Confidence:** HIGH — multi-agent systems literature identifies "vague role definitions and missing shared specifications" as the primary cause of inter-agent inconsistency (FutureAGI 2026).
+
+---
+
+### Pitfall 11: Conversation Tone Diverges Across Nodes, Making the App Feel Inconsistent
+
+**What goes wrong:** Personal Care conversations involve intimate physical care — the tone must be especially warm and non-clinical. Activities conversations are often lighter in content. If node-specific tone guidance is added to each prompt independently to address these differences, the overall conversational register may diverge enough that switching between nodes feels like switching apps. A worker who has an emotionally attuned conversation in Personal Care and then gets a brief, matter-of-fact conversation in Meals will notice.
+
+**Why it happens:** Tone is harder to specify than structure, so it gets adjusted empirically per node. Small adjustments compound.
+
+**Prevention:**
+- Define a single tone specification at the shared level: "Warm, plain-spoken, respectful of the worker's expertise." Apply it uniformly.
+- Node-specific adjustments should only address content scope (which schema fields matter), not tone.
+- When testing, read all three nodes' test conversations back-to-back as a worker would experience them. If the register shift is noticeable, it needs reconciling.
+
+**Which phase:** v1.1 — a review step, not a coding step. Add to the testing checklist.
+
+**Confidence:** MEDIUM — extrapolated from clinical AI documentation research finding that role- and setting-specific AI training is needed but must be anchored in a consistent institutional voice.
+
+---
+
+## Prevention Strategies
+
+### Strategy 1: Establish a Test Matrix Before Writing Any New Prompts
+
+Write the test matrix first. Four scenarios minimum: quiet uneventful shift, one noteworthy event, one refusal, one health concern. For each scenario, define the expected note output before testing. Test against the expected output, not against "does it seem good?"
+
+The five-stage depth model should be verifiable: you should be able to read a transcript and confirm each stage was reached. If you cannot, the prompt failed.
+
+### Strategy 2: Treat the Generated Note as the Test Oracle, Not the Conversation
+
+Individual node conversations can look fine while producing notes that fail the quality goal. Always test the full pipeline: all three nodes with scripted inputs → full note generation → human review of the note against the quality criteria (observation before interpretation, "Worker's assessment:" only on interpretive claims, balanced coverage across nodes).
+
+### Strategy 3: Encode Shared Rules Once, Per-Node Rules Separately
+
+Structure system-prompt.ts as:
+- Shared section: brevity cap, one question per turn, depth model stage definitions, uncertainty probe rules, tone specification
+- Per-node section: which schema fields this node targets, node-specific antecedent framing, any node-specific completion criteria
+
+Never duplicate shared rules in per-node configuration. When shared rules change, they change everywhere simultaneously.
+
+### Strategy 4: Version System Prompts Like Code
+
+Before deploying any prompt change:
+1. Record the current prompt version and its test results
+2. Run the full test matrix on the new prompt
+3. Diff the note output from the new prompt against the old prompt for each test scenario
+4. If any scenario regresses (note quality decreases), the change does not ship
+
+This is not a CI pipeline (the app is too small for that), but the manual discipline is the same: no prompt deploys without before/after comparison.
+
+### Strategy 5: Use Claude's Verbosity Tendencies as a Calibration Signal
+
+Claude Sonnet 4.6 tends toward completeness when given structured frameworks. If test conversations are longer than expected without producing better notes, the framework is too prescriptive. Dial back: remove stage names from the system prompt and describe the progression behaviourally instead ("start with what happened before asking what it meant"), which is harder to over-apply mechanically.
+
+### Strategy 6: For Production Changes — Swap Prompts on a Feature Branch, Not Main
+
+The existing v1.0 prompts are in production on Vercel. The v1.1 prompts should be developed and tested on a feature branch. The feature branch Vercel preview deployment (triggered automatically by the Vercel GitHub integration) provides a live test URL that can be used for end-to-end testing without touching the production deployment. Merge only when the full test matrix passes.
 
 ---
 
@@ -274,34 +292,29 @@
 
 | Phase Topic | Likely Pitfall | Mitigation |
 |---|---|---|
-| First node conversation | JSON signal parsed from chunks (Pitfall 1) | Parse only from `onFinish` |
-| First node conversation | SDK v6 API mismatch (Pitfall 2) | Run codemod at setup |
-| System prompt design | Compound questions (Pitfall 9) | One question per turn rule |
-| System prompt design | Name hallucination (Pitfall 11) | Inject name in every system prompt |
-| System prompt design | Interpretation not observation (Pitfall 12) | Negative examples in prompt |
-| Completion logic | Unreliable JSON signal (Pitfall 10) | Hard 7-cap as client safety net |
-| Mobile layout | Keyboard covering input (Pitfall 6) | `dvh` + sticky, not fixed |
-| Mobile layout | Auto-scroll fighting user (Pitfall 7) | isAtBottom guard |
-| Error handling | Silent stream errors (Pitfall 5, 16) | `onError` with retry UI |
-| Mobile network | Silent stream stall (Pitfall 14) | 15s client-side abort |
-| Deployment | Cold start latency (Pitfall 15) | Warm-up request pre-demo |
-| Deployment | Fluid Compute not enabled (Pitfall 17) | Verify in dashboard |
-| Deployment | In-memory counter resets (Pitfall 18) | Document limitation |
+| Five-stage depth model | Stage collapse under brevity cap (Pitfall 1) | Explicit stage gating rules in prompt |
+| Five-stage depth model | Quiet shift over-probing regression (Pitfall 7) | Quiet shift short-circuit condition |
+| Uncertainty detection | Hedge word false positives (Pitfall 3) | Contextual not lexical detection |
+| Uncertainty detection | Exchange budget exhaustion (Pitfall 4) | One probe per topic rule |
+| Context-aware follow-up | Mechanical mirroring (Pitfall 5) | Reference content not phrasing |
+| Opening questions | Presupposition failure on atypical shifts (Pitfall 6) | Open neutral framing for Activities |
+| Report prompt redesign | Observation/assessment conflation (Pitfall 9) | Defensive omission, not hallucination |
+| Per-node prompts | Integration regression invisible in isolation (Pitfall 8) | Full end-to-end test before merge |
+| Per-node prompts | Depth calibration divergence over time (Pitfall 10) | Single shared-rules source |
+| Production deployment | "Better" prompts degrading simple cases (Pitfall 7) | Quiet shift scenario in test matrix |
 
 ---
 
 ## Sources
 
-- [Vercel AI SDK useChat in Production — DEV Community](https://dev.to/whoffagents/vercel-ai-sdk-usechat-in-production-streaming-errors-and-the-patterns-nobody-writes-about-4ecf)
-- [Migrate AI SDK 5.x to 6.0 — Official Migration Guide](https://ai-sdk.dev/docs/migration-guides/migration-guide-6-0)
-- [AI SDK 6 Release — Vercel Blog](https://vercel.com/blog/ai-sdk-6)
-- [streamText + structured output discussion — vercel/ai GitHub](https://github.com/vercel/ai/discussions/4207)
-- [Vercel Functions Limitations — Official Docs (updated 2026-02-24)](https://vercel.com/docs/functions/limitations)
-- [Vercel Functions Timeout KB — Vercel Knowledge Base](https://vercel.com/kb/guide/what-can-i-do-about-vercel-serverless-functions-timing-out)
-- [Cold Start Performance — Vercel Knowledge Base](https://vercel.com/kb/guide/how-can-i-improve-serverless-function-lambda-cold-start-performance-on-vercel)
-- [Taming the iOS Keyboard in React — Medium](https://medium.com/@ivangrsk.it/taming-the-ios-keyboard-in-react-how-to-make-inputs-feel-native-2b8838e04da4)
-- [iOS Safari Virtual Keyboard — saricden.com](https://saricden.com/how-to-make-fixed-elements-respect-the-virtual-keyboard-on-ios)
-- [Debugging Virtual Keyboard Bug in Mobile Safari — Medium](https://imeugenia.medium.com/debugging-is-thinking-the-story-of-virtual-keyboard-bug-in-mobile-safari-1623c878660e)
-- [SSE Stream Stalls Indefinitely — anthropic-sdk-typescript GitHub Issue #867](https://github.com/anthropics/anthropic-sdk-typescript/issues/867)
-- [Claude API Streaming Errors — Anthropic Docs](https://docs.anthropic.com/en/api/errors)
-- [Next.js 15 Release Blog](https://nextjs.org/blog/next-15)
+- [When "Better" Prompts Hurt: Evaluation-Driven Iteration for LLM Applications — Lam et al. 2025 (arXiv:2601.22025)](https://arxiv.org/html/2601.22025v1)
+- [Prompt Regression Testing: Preventing Quality Decay — Statsig Perspectives](https://www.statsig.com/perspectives/slug-prompt-regression-testing)
+- [Clinicians' Rationale for Editing Ambient AI-Drafted Clinical Notes — medRxiv 2026](https://medrxiv.org/content/10.64898/2026.02.20.26346729v1.full)
+- [Assessing the Quality of AI-Generated Clinical Notes — Frontiers in AI 2025](https://www.frontiersin.org/journals/artificial-intelligence/articles/10.3389/frai.2025.1691499/full)
+- [False Sense of Security: Why Probing-based Malicious Input Detection Fails to Generalise — Yan et al. 2025 (arXiv:2509.03888)](https://arxiv.org/html/2509.03888)
+- [Evaluating an LLM-Powered Chatbot for Cognitive Restructuring — arXiv:2501.15599](https://arxiv.org/html/2501.15599v1)
+- [Why Do Multi-Agent LLM Systems Fail — FutureAGI 2026](https://futureagi.substack.com/p/why-do-multi-agent-llm-systems-fail)
+- [AI Mirroring: Reclaiming Linguistic Agency in LLM Interactions — The Slow AI](https://theslowai.substack.com/p/ai-mirroring-linguistic-agency)
+- [Documentation Excellence in the ED: Balancing AI-Generated Notes with Whole-Patient Thinking — Ventra Health](https://ventrahealth.com/blog/documentation-excellence-in-the-ed-balancing-ai-generated-notes-with-whole-patient-thinking/)
+- [Reflective Interviewing: A Guide to Theory and Practice — Roulston 2010 (Sage Research Methods)](https://methods.sagepub.com/book/mono/preview/reflective-interviewing.pdf)
+- [Testing LLM Prompts in Production Pipelines — DEV Community](https://dev.to/stuartp/testing-llm-prompts-in-production-pipelines-a-practical-approach-349b)
