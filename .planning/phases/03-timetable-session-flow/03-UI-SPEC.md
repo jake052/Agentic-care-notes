@@ -83,6 +83,7 @@ Exceptions:
 - Header height: 56px (`h-14`) — inherited from NodeChatScreen, consistent across all screens with headers
 - "Generate note" button height: 52px (`h-[52px]`) — matches Start button; primary CTA treatment
 - Handover textarea: minimum 120px (`min-h-[120px]`) for comfortable multiline input
+- Textarea padding / secondary button margin: 12px (`px-3`, `py-3`, `mt-3`) — sub-scale multiple of 4, used where 16px (md) would be too generous for tight intra-card spacing
 - Min tap target for all interactive elements: 44×44px (TECH-04)
 
 ---
@@ -375,7 +376,7 @@ Render as `<p className="font-sans text-base font-normal leading-normal text-wal
 mt-4 w-full min-h-[120px]
 resize-none
 bg-white border border-pampas rounded-lg
-px-3 py-2.5
+px-3 py-3
 font-sans text-base font-normal leading-normal text-walnut
 placeholder:text-stone
 focus:outline-none focus:border-sage focus:ring-0
@@ -513,7 +514,7 @@ flex-none flex items-center px-6 h-14 border-b border-pampas bg-cream
 mt-4 w-full min-h-[120px]
 resize-none
 bg-white border border-pampas rounded-lg
-px-3 py-2.5
+px-3 py-3
 font-sans text-base font-normal leading-normal text-walnut
 placeholder:text-stone
 focus:outline-none focus:border-sage focus:ring-0
