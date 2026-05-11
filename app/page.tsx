@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useSession } from '@/lib/session-context';
 import { DEFAULT_PERSON_NAME, DEFAULT_SHIFT_TYPE } from '@/lib/types';
+import { NodeChatScreen } from '@/components/node-chat-screen';
 import { PlaceholderTimetableScreen } from '@/components/placeholder-timetable-screen';
 
 type SubmitState =
@@ -17,12 +18,7 @@ export default function HomeRouter() {
   const session = useSession();
 
   if (session.currentScreen === 'chat' && session.activeNodeId) {
-    // Plan 03 replaces this branch with <NodeChatScreen />.
-    return (
-      <main className="min-h-screen bg-cream flex flex-col items-center justify-center px-6">
-        <p className="font-sans text-base text-stone">Loading chat…</p>
-      </main>
-    );
+    return <NodeChatScreen />;
   }
 
   if (session.currentScreen === 'timetable') {
