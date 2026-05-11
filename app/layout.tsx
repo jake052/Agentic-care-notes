@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Alegreya, DM_Sans } from 'next/font/google';
+import { SessionProvider } from '@/lib/session-context';
 import './globals.css';
 
 const alegreya = Alegreya({
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${alegreya.variable} ${dmSans.variable}`}>
       <body className="font-sans bg-cream text-walnut min-h-screen">
-        {children}
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );
