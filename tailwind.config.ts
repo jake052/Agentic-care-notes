@@ -18,6 +18,7 @@ const config: Config = {
           dark:    '#6B896F',
         },
         'muted-red': '#B85C5C',
+        'sage-tint': '#EEF3EE',
       },
       fontFamily: {
         serif: ['var(--font-serif)', 'Georgia', 'serif'],
