@@ -1,6 +1,6 @@
 // app/api/chat/route.ts
 //
-// The AI backbone. Streams Claude Sonnet 4.6 responses via the Vercel AI SDK v6
+// The AI backbone. Streams GPT-4o responses via the Vercel AI SDK v6
 // UIMessageStream pattern. Exposes the completeNode tool — when the AI calls it,
 // the server writes a `data-node-status` typed data part with status: 'complete'.
 //
@@ -17,7 +17,7 @@ import {
   tool,
   type UIMessage,
 } from 'ai';
-import { anthropic } from '@ai-sdk/anthropic';
+import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 import { checkAndIncrement } from '@/lib/rate-limit';
 import { buildSystemPrompt } from '@/lib/system-prompt';
@@ -106,7 +106,7 @@ export async function POST(req: Request): Promise<Response> {
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       const result = streamText({
-        model: anthropic('claude-sonnet-4-6'),
+        model: openai('gpt-4o'),
         system: systemPrompt,
         messages: await convertToModelMessages(messages as UIMessage[]),
         tools: { completeNode },
