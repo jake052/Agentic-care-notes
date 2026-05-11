@@ -59,8 +59,8 @@ Five phases that build the demo vertically: the AI backbone first (testable with
   3. "Generate note" button appears only after at least one node is complete
   4. Tapping "Generate note" navigates to the handover screen with a single question; the worker can submit an answer or skip
 **Plans:** 2 plans
-- [ ] 03-01-PLAN.md — TimetableScreen with status-aware node cards, shared types, HomeRouter wiring
-- [ ] 03-02-PLAN.md — TranscriptScreen, HandoverScreen, PlaceholderNoteScreen, full session loop
+- [x] 03-01-PLAN.md — TimetableScreen with status-aware node cards, shared types, HomeRouter wiring
+- [x] 03-02-PLAN.md — TranscriptScreen, HandoverScreen, PlaceholderNoteScreen, full session loop
 **UI hint**: yes
 
 ### Phase 4: Note Generation
@@ -94,6 +94,6 @@ Five phases that build the demo vertically: the AI backbone first (testable with
 |-------|----------------|--------|-----------|
 | 1. Scaffold + AI Backbone | 3/3 | Complete   | 2026-05-11 |
 | 2. Core Chat Experience | 3/3 | Complete | 2026-05-11 |
-| 3. Timetable + Session Flow | 0/2 | Planning complete | - |
+| 3. Timetable + Session Flow | 2/2 | Executing | - |
 | 4. Note Generation | 0/TBD | Not started | - |
 | 5. Polish + Deployment | 0/TBD | Not started | - |
