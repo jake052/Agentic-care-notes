@@ -62,6 +62,27 @@
 - [ ] **TECH-06**: Visible error state with retry (not silent failure) on API errors
 - [ ] **TECH-07**: Client-side 15-second abort with retry for stalled streams on mobile
 
+## v1.1 Requirements
+
+*Milestone: Reflective Interviewing — prompt and questioning logic only. No UI changes.*
+
+### Conversation quality (node prompts)
+
+- [ ] **CONV-01**: Personal Care node has its own dedicated system prompt informed by `daily_support.personal_care` schema fields: level of support, choices offered, communication observed, what helped/didn't
+- [ ] **CONV-02**: Meals node has its own dedicated system prompt informed by `daily_support.meals` and `health_and_safety.dietary_requirements` schema fields: food choices, eating support, appetite, dietary flags
+- [ ] **CONV-03**: Activities node has its own dedicated system prompt informed by `daily_support.activities_and_hobbies`, `daily_support.community_access`, and `what_matters` schema fields: engagement, choices, new interests, goal-relevant observations
+- [ ] **CONV-04**: Each node prompt structures the conversation through the PHP five-stage depth model: (1) what happened, (2) what did you notice, (3) what did you do, (4) what does that tell us, (5) what should change
+- [ ] **CONV-05**: AI explicitly separates the observation phase from the interpretation phase — factual description comes before the worker's read on what it means, matching the schema's `is_interpretation` distinction
+- [ ] **CONV-06**: When a worker uses uncertainty or hedge language ("seemed", "a bit", "usually", "not sure", "different than usual", "concerned"), AI probes that thread rather than advancing to the next stage
+- [ ] **CONV-07**: Each AI follow-up question references specific words or observations from the worker's most recent turn (context-aware, not scripted)
+- [ ] **CONV-08**: Opening question per node orients the worker to setting and antecedent (depth Layer 1) — not a generic "how did it go?"
+
+### Report quality (note generation)
+
+- [ ] **REPT-01**: Report prompt synthesises worker observations and worker assessments as structurally separate outputs — mirrors schema's `is_interpretation` field in the note structure
+- [ ] **REPT-02**: Report prompt explicitly surfaces content mapping to `health_and_safety` or `risks` schema domains (uncertainty signals, health observations, refusals, unusual behaviours) as a distinct "Next shift should know" section
+- [ ] **REPT-03**: Report prompt draws on all five depth layers from each node conversation when synthesising the note — not just surface statements
+
 ## v2 Requirements
 
 ### Persistence
@@ -143,10 +164,9 @@
 | TECH-07 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 39 total (original file stated 34 — actual count is 39 across all six categories)
-- Mapped to phases: 39
-- Unmapped: 0 ✓
+- v1 requirements: 39 total — all mapped to phases 1–5 ✓
+- v1.1 requirements: 11 total (CONV-01–08, REPT-01–03) — pending roadmap mapping
 
 ---
 *Requirements defined: 2026-05-11*
-*Last updated: 2026-05-11 after roadmap creation*
+*Last updated: 2026-05-11 — v1.1 requirements added*

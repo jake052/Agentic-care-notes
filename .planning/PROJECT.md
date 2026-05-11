@@ -8,6 +8,19 @@ A demo app for support workers to record daily care notes through short, guided 
 
 A support worker can complete a full shift's care note in a few minutes of natural conversation — and the output is dramatically better than what they'd write unaided.
 
+## Current Milestone: v1.1 Reflective Interviewing
+
+**Goal:** Replace the current generic system prompts with the PHP five-stage depth model from the person-centred schema — making each node conversation schema-aware, field-targeted, and clinically meaningful.
+
+**Target features:**
+- Separate per-node system prompts (Personal Care, Meals, Activities), each informed by the schema domains they write to
+- PHP five-stage depth model as the conversation structure: what happened → what noticed → what done → what it means → what changes
+- Structural observation/interpretation separation matching the schema's `is_interpretation` field
+- Uncertainty signal detection — hedge words trigger a follow-through probe, not advancement
+- Context-aware follow-up questions that use the worker's own words
+- Reworked per-node opening questions targeting setting and antecedent (Layer 1)
+- Report prompt aligned with schema — synthesises observations vs. assessments vs. next-shift flags distinctly
+
 ## Requirements
 
 ### Validated
@@ -83,4 +96,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-11 after initialization*
+*Last updated: 2026-05-11 — Milestone v1.1 started*
