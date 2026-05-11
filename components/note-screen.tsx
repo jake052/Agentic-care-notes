@@ -73,6 +73,18 @@ export function NoteScreen() {
                 // Skip
               }
             }
+
+            const flushed = decoder.decode();
+            if (flushed.startsWith('0:')) {
+              try {
+                const payload = JSON.parse(flushed.slice(2));
+                if (typeof payload === 'string') {
+                  setNoteText((prev) => prev + payload);
+                }
+              } catch {
+                // Skip
+              }
+            }
           } finally {
             reader.cancel();
           }
@@ -92,13 +104,18 @@ export function NoteScreen() {
   }, []);
 
   function handleCopy() {
-    navigator.clipboard.writeText(noteText).then(() => {
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 2500);
-    });
+    navigator.clipboard.writeText(noteText).then(
+      () => {
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 2500);
+      },
+      () => {
+        // Clipboard write failed — silently ignore on unsupported browsers
+      },
+    );
   }
 
-  const copyDisabled = status === 'generating';
+  const copyDisabled = status !== 'done' || noteText.length === 0;
 
   return (
     <main className="min-h-screen bg-cream flex flex-col items-center px-6 pt-12">
@@ -115,6 +132,12 @@ export function NoteScreen() {
         {status === 'generating' && (
           <p className="mt-2 font-sans text-sm font-normal text-stone">
             Generating your note...
+          </p>
+        )}
+
+        {status === 'error' && (
+          <p className="mt-2 font-sans text-sm text-muted-red" role="alert">
+            Something went wrong generating your note. Please try again.
           </p>
         )}
 

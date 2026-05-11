@@ -17,7 +17,7 @@ const ReportRequestSchema = z.object({
     z.enum(NODE_IDS as unknown as [NodeId, ...NodeId[]]),
     z.array(z.any()),
   ),
-  handoverAnswer: z.string().nullable(),
+  handoverAnswer: z.string().max(5000).nullable(),
 });
 
 export async function POST(req: Request): Promise<Response> {
