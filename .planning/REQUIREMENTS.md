@@ -54,13 +54,13 @@
 
 ### Technical
 
-- [ ] **TECH-01**: App is deployed to a live Vercel URL
+- [x] **TECH-01**: App is deployed to a live Vercel URL
 - [ ] **TECH-02**: Mobile-first layout — works on phones (3G/4G)
 - [ ] **TECH-03**: iOS keyboard does not cover the chat input (position:sticky inside 100dvh flex column)
 - [ ] **TECH-04**: Minimum tap target 44×44px across all interactive elements
 - [ ] **TECH-05**: In-memory rate limiting — 50 sessions/day per instance
-- [ ] **TECH-06**: Visible error state with retry (not silent failure) on API errors
-- [ ] **TECH-07**: Client-side 15-second abort with retry for stalled streams on mobile
+- [x] **TECH-06**: Visible error state with retry (not silent failure) on API errors
+- [x] **TECH-07**: Client-side 15-second abort with retry for stalled streams on mobile
 
 ## v1.1 Requirements
 
@@ -159,9 +159,9 @@
 | NOTE-07 | Phase 4 | Pending |
 | NOTE-08 | Phase 4 | Pending |
 | NOTE-09 | Phase 4 | Pending |
-| TECH-01 | Phase 5 | Pending |
-| TECH-06 | Phase 5 | Pending |
-| TECH-07 | Phase 5 | Pending |
+| TECH-01 | Phase 5 | Complete |
+| TECH-06 | Phase 5 | Complete |
+| TECH-07 | Phase 5 | Complete |
 | CONV-01 | Phase 6 | Pending |
 | CONV-02 | Phase 6 | Pending |
 | CONV-03 | Phase 6 | Pending |
