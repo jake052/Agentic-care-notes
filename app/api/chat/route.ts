@@ -28,7 +28,7 @@ import {
   type NodeId,
 } from '@/lib/types';
 
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const RATE_LIMIT_MESSAGE =
   "Today's demo limit has been reached. Please try again tomorrow.";
