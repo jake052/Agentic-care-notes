@@ -25,7 +25,10 @@ A support worker can complete a full shift's care note in a few minutes of natur
 
 ### Validated
 
-(None yet — ship to validate)
+- [x] Each node runs a guided AI conversation following the PHP five-stage depth model — Validated in Phase 6: per-node-conversation-model
+- [x] AI follows observation-before-interpretation questioning model — Validated in Phase 6: per-node-conversation-model
+- [x] Uncertainty signal detection (hedge words trigger a follow-through probe) — Validated in Phase 6: per-node-conversation-model
+- [x] Per-node opening questions targeting setting and antecedent — Validated in Phase 6: per-node-conversation-model
 
 ### Active
 
@@ -96,4 +99,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-11 — Milestone v1.1 started*
+*Last updated: 2026-05-12 — Phase 6 complete (per-node conversation model, five-stage arc, hedge detection)*
